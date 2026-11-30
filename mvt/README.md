@@ -1,0 +1,93 @@
+# LiftLab: self-hosted A/B, split-URL and multivariate testing
+
+LiftLab runs on **your** server. You add one snippet to a client's site, and a per-site **activation switch** turns testing on or off. While the switch is off, the client's site, funnel and analytics run exactly as normal, so they stay your baseline (control). When it's on, LiftLab buckets visitors, applies variations, tracks goals and clicks, and does the statistics. Claude writes variation code from design mockups and writes a case study when a test ends.
+
+## Features
+
+| Area | What's included |
+|---|---|
+| **Test types** | A/B/n, full-factorial **multivariate** (factors × levels, auto-generated combinations, main-effects analysis), **split URL** (redirects that keep query parameters), **multi-armed bandit** (Thompson sampling, re-weighted hourly) |
+| **Activation** | Per-site master switch, an approval gate on every launch, pause/resume/stop, mutual-exclusion groups, traffic allocation %, weighted splits for cautious ramps |
+| **Targeting** | URL rules (simple/exact/contains/starts-with/regex, include and exclude), device, browser, new/returning, country (CDN header), language, viewport, query parameters, cookies, referrer, custom JS condition, SPA route changes, manual activation |
+| **Rendering** | Synchronous snippet with anti-flicker and a timeout, CSS injection, declarative DOM changes applied as elements appear (MutationObserver, so it works on React/Vue/SPAs), sandboxed variation JS with `ll.waitFor` helpers |
+| **Goals** | Click (one goal can cover many elements via comma-separated selectors), **point-and-click element picker on the live site** with bulk goal creation, page view, form submit, scroll depth, time on page, engagement, custom events, **revenue** |
+| **Analytics** | Records every click (click maps and top elements per variation), exposures, page views and custom events. Exposures are mirrored into the client's own analytics: `dataLayer`, GA4 `experience_impression`, Segment "Experiment Viewed", Mixpanel `$experiment_started`, Heap, Clarity and Hotjar |
+| **Statistics** | Sequential testing with always-valid mSPRT p-values and intervals (safe to check any time), fixed-horizon z-test, Bayesian P(beat control) / P(best) / expected loss, Welch's t-test for revenue per visitor, Wilson and delta-method intervals, Holm-Bonferroni correction, **SRM detection**, power and MDE, segments (device/browser/new vs returning), cumulative time series |
+| **Planning** | Sample-size and duration calculator (rounded up to whole weeks), detectable-lift-by-duration, estimated days remaining, minimum-runtime guardrail against novelty and day-of-week effects, plain-English recommendation |
+| **Claude AI** | **Design → code**: upload mockups and notes. Claude reads a snapshot of the live page and returns CSS, JS, declarative changes, suggested goals, a QA checklist and risks. Output is saved as an *unapproved* draft. **Case study**: a client-ready Markdown report built from the actual results |
+| **QA** | Shareable 72-hour preview links (drafts included, no data recorded), `?ll_force=`, `?ll_debug=1` console logging and badge, `?ll_optout=1`, a reset-data button for QA traffic |
+| **Data** | Raw event export (CSV / NDJSON / JSON, streamed, with date, type and experiment filters), assignments, conversions and results summary. API keys for warehouse pulls. Full REST API with OpenAPI docs at `/api/docs` |
+| **Privacy & safety** | First-party cookies, optional consent mode (`liftlab.push(['consent', true])`), Do-Not-Track / GPC support, bot filtering (client and server), domain allow-list, rate limiting, conversions attributed from the server-side assignment (never the client's claim) and only after exposure, roles (admin/editor/viewer), audit log, CSRF protection, scrypt password hashing |
+
+## Quick start
+
+```bash
+cd mvt
+pip install -r requirements.txt
+export LIFTLAB_ADMIN_EMAIL=you@example.com LIFTLAB_ADMIN_PASSWORD='a-long-password' \
+       LIFTLAB_SECRET_KEY="$(python -c 'import secrets;print(secrets.token_hex(32))')" \
+       ANTHROPIC_API_KEY=sk-ant-...
+uvicorn liftlab.main:app --port 8000
+```
+
+Open http://localhost:8000 and sign in.
+
+**Demo with simulated data:**
+
+```bash
+python scripts/seed_demo.py                     # prints a site key
+(cd demo && python -m http.server 8001)         # a fake "client site"
+# open http://localhost:8001/index.html?key=<site key>&ll_debug=1
+```
+
+## Workflow
+
+1. **Sites → New site.** Enter the client's domains.
+2. **Install:** paste the `<head>` snippet (or use the GTM version, which may flicker). The install page shows when the snippet has started reporting.
+3. **New experiment:** choose A/B, multivariate or split URL. Write a hypothesis.
+4. **Variations:** write CSS/JS by hand, or upload a mockup and click **Generate variation**. Review the code, open a **preview link**, then **Approve** it.
+5. **Goals:** add goals, or click **Open picker** to choose elements on the live site.
+6. **Stats & settings:** pick the stats engine, confidence, MDE and minimum runtime. The planner shows how long the test needs.
+7. **Launch**, then flip the site's **activation switch**.
+8. **Results:** the recommendation banner tells you when to call the test. Stop it, pick the winner, and generate the **case study**.
+9. **Export:** download raw data, or pull it with an API key.
+
+### Tracking API (on the client site)
+
+```html
+<script>
+  window.liftlab = window.liftlab || [];
+  liftlab.push(['track', 'signup_completed']);          // custom goal
+  liftlab.push(['revenue', 129.99, 'purchase']);        // revenue goal
+  liftlab.push(['activate', 'exp12']);                  // manual activation
+  liftlab.push(['consent', true]);                      // if consent mode is on
+</script>
+```
+
+`window.liftlab.getVariation('exp12')` returns the visitor's variation key, and `window.liftlabOnExposure = fn` gives you a callback for any other tool.
+
+## Production notes
+
+* Put LiftLab behind HTTPS on its own subdomain (e.g. `tests.youragency.com`), and set `LIFTLAB_PUBLIC_URL`, `LIFTLAB_SECRET_KEY` and `LIFTLAB_SECURE_COOKIES=1`.
+* Use Postgres (`LIFTLAB_DATABASE_URL=postgresql+psycopg://…` and `pip install psycopg[binary]`). SQLite is fine for low traffic.
+* Run several workers (`uvicorn --workers 4` or gunicorn with uvicorn workers). Visitors' browsers cache the snippet config for `LIFTLAB_SNIPPET_CACHE_SECONDS` (default 60s), so a pause or kill switch takes effect within about a minute.
+* For country targeting, run behind a CDN that adds a country header (Cloudflare, CloudFront, Vercel, Fastly, App Engine).
+* Sites with a strict Content-Security-Policy must allow the LiftLab origin in `script-src`/`connect-src`. Variation JS needs `'unsafe-eval'`. CSS-only and declarative-change variations don't.
+* The rate limiter is per-process. Behind a load balancer, add rate limiting at the proxy as well.
+
+## Statistics reference
+
+* **Unit of analysis:** the visitor. A conversion counts once per visitor per goal. Revenue adds up per visitor.
+* **Sequential (default):** mSPRT (Johari et al., 2017) with mixing variance τ = baseline × MDE. P-values and intervals stay valid however often you look. With several variations, Bonferroni correction is applied.
+* **Frequentist:** pooled two-proportion z-test with Holm-Bonferroni correction. Only valid if you decide at the planned sample size.
+* **Bayesian:** Beta(1,1) prior, Monte Carlo P(beat control), P(best) and expected loss.
+* **SRM:** chi-square of the observed split against configured weights. The test is flagged at p < 0.001, and results shouldn't be trusted while it's flagged.
+* **Decision rules:** no call is made until each arm has ≥100 visitors and ≥N conversions. A significant winner is reported as "trending" until the minimum runtime (7 days by default) has passed.
+
+## Tests
+
+```bash
+pip install pytest httpx && python -m pytest -q tests
+```
+
+The tests cover the stats functions against reference values, byte-for-byte JS↔Python bucketing parity, the end-to-end API flow (simulated traffic → significance → exports → API keys), MVT generation, the AI approval gate, case studies (mocked Claude), auth and CSRF.

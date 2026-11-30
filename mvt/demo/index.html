@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Acme Analytics — demo client site</title>
+  <!-- Demo only: the real install is a plain <script src="https://YOUR-LIFTLAB/s/SITE_KEY.js"></script> -->
+  <script>
+    (function () {
+      var p = new URLSearchParams(location.search);
+      var key = p.get("key"), host = p.get("liftlab") || "http://localhost:8000";
+      if (key) document.write('<script src="' + host + '/s/' + encodeURIComponent(key) + '.js"><\/script>');
+    })();
+  </script>
+  <style>
+    body { margin: 0; font: 16px/1.6 system-ui, sans-serif; color: #0f172a; }
+    nav { display: flex; gap: 20px; padding: 16px 32px; border-bottom: 1px solid #e2e8f0; }
+    nav a { color: #334155; text-decoration: none; }
+    .hero { padding: 72px 32px; background: #f8fafc; text-align: center; }
+    .hero h1 { font-size: 44px; margin: 0 0 12px; }
+    .hero p { font-size: 19px; color: #475569; max-width: 640px; margin: 0 auto 28px; }
+    .cta { display: inline-block; background: #2563eb; color: #fff; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; border: 0; font-size: 16px; cursor: pointer; }
+    .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px; padding: 48px 32px; max-width: 1000px; margin: 0 auto; }
+    .feature { border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; }
+    form { max-width: 420px; margin: 0 auto 64px; display: flex; gap: 8px; padding: 0 32px; }
+    input { flex: 1; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
+  </style>
+</head>
+<body>
+  <nav><b>Acme Analytics</b><a href="#features">Features</a><a href="#pricing" class="pricing">Pricing</a><a href="#login">Log in</a></nav>
+  <section class="hero">
+    <h1 id="headline">Analytics for growing teams</h1>
+    <p class="subhead">Understand your customers with dashboards your whole team can use.</p>
+    <a href="#signup" id="signup" class="cta">Get started</a>
+  </section>
+  <section class="features" id="features">
+    <div class="feature"><h3>Real-time dashboards</h3><p>See what's happening now.</p></div>
+    <div class="feature"><h3>Funnels</h3><p>Find where users drop off.</p></div>
+    <div class="feature"><h3>Cohorts</h3><p>Measure retention over time.</p></div>
+  </section>
+  <form id="newsletter" onsubmit="event.preventDefault(); window.liftlab && liftlab.push(['track', 'newsletter_signup']); this.innerHTML='Thanks!';">
+    <input type="email" placeholder="you@company.com" required><button class="cta" type="submit">Subscribe</button>
+  </form>
+</body>
+</html>

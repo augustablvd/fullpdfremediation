@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LiftLab</title>
+  <link rel="stylesheet" href="/app/static/app.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.0/marked.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.8/purify.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/sites"><span class="logo">▲</span> LiftLab</a>
+    <nav id="nav" hidden>
+      <a href="#/sites">Sites</a>
+      <a href="#/tools">Calculators</a>
+      <a href="#/admin">Admin</a>
+    </nav>
+    <div class="spacer"></div>
+    <div id="userbox"></div>
+  </header>
+  <main id="main"><div class="loading">Loading…</div></main>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="/app/static/app.js"></script>
+</body>
+</html>
