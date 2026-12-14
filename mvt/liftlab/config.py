@@ -32,6 +32,8 @@ class Settings:
     secure_cookies: bool = _env("LIFTLAB_SECURE_COOKIES", "0") == "1"
     # Max tracking requests per IP per minute (offices behind one NAT need headroom).
     rate_limit_per_minute: int = int(_env("LIFTLAB_RATE_LIMIT_PER_MIN", "600"))
+    # Serve the demo client site at /demo (run_demo.py turns this on).
+    serve_demo: bool = _env("LIFTLAB_SERVE_DEMO", "0") == "1"
     # Allow page snapshots from private network addresses (dev only).
     allow_private_fetch: bool = _env("LIFTLAB_ALLOW_PRIVATE_FETCH", "0") == "1"
 

@@ -32,12 +32,28 @@ uvicorn liftlab.main:app --port 8000
 
 Open http://localhost:8000 and sign in.
 
-**Demo with simulated data:**
+### One-command demo
 
 ```bash
-python scripts/seed_demo.py                     # prints a site key
-(cd demo && python -m http.server 8001)         # a fake "client site"
-# open http://localhost:8001/index.html?key=<site key>&ll_debug=1
+cd mvt
+python run_demo.py            # installs deps if needed, seeds data, starts everything
+```
+
+| | URL |
+|---|---|
+| Dashboard (login `admin@demo.local` / `liftlab-demo`) | http://localhost:8000/ |
+| Demo client site, homepage (A/B/n test) | http://localhost:8000/demo/ |
+| Demo client site, pricing (multivariate test) | http://localhost:8000/demo/pricing.html |
+| See what the snippet decides | add `?ll_debug=1` |
+| Force a variation | `?ll_force=1:c` |
+
+Each new browser or private window counts as a new visitor. Your clicks show up in the dashboard next to 3 weeks of simulated results. `--reset` starts fresh, and `--host 0.0.0.0` lets other devices on your network join.
+
+**Showing it to someone remotely:** expose port 8000 with a tunnel, then restart with the public URL so the snippet points there:
+
+```bash
+cloudflared tunnel --url http://localhost:8000          # or: ngrok http 8000
+python run_demo.py --public-url https://<the-tunnel-url>
 ```
 
 ## Workflow

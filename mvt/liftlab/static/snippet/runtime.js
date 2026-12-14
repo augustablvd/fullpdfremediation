@@ -212,8 +212,11 @@
     evt.ts = Date.now();
     evt.url = evt.url || loc.href;
     queue.push(evt);
+    // Send on the next tick: events fired together (e.g. all exposures at page load)
+    // share one request, and nothing waits around to be lost if the visitor
+    // navigates away a moment later (pagehide beacons are not reliable everywhere).
     if (queue.length >= 20) flush();
-    else if (!flushTimer) flushTimer = setTimeout(flush, 1500);
+    else if (!flushTimer) flushTimer = setTimeout(flush, 0);
   }
   function flush(useBeacon) {
     clearTimeout(flushTimer); flushTimer = null;
@@ -235,6 +238,7 @@
   }
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") flush(true); });
   window.addEventListener("pagehide", function () { flush(true); });
+  window.addEventListener("beforeunload", function () { flush(true); });
 
   // ------------------------------------------------- 3rd-party analytics hooks --
   // Exposure is mirrored into the client's own analytics so results can be

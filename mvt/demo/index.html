@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Acme Analytics — demo client site</title>
-  <!-- Demo only: the real install is a plain <script src="https://YOUR-LIFTLAB/s/SITE_KEY.js"></script> -->
+  <!-- Demo only (loads key from ?key=, default "demo"): the real install is a plain <script src="https://YOUR-LIFTLAB/s/SITE_KEY.js"></script> -->
   <script>
     (function () {
       var p = new URLSearchParams(location.search);
-      var key = p.get("key"), host = p.get("liftlab") || "http://localhost:8000";
-      if (key) document.write('<script src="' + host + '/s/' + encodeURIComponent(key) + '.js"><\/script>');
+      var key = p.get("key") || "demo", host = p.get("liftlab") || location.origin;
+      document.write('<script src="' + host + '/s/' + encodeURIComponent(key) + '.js"><\/script>');
     })();
   </script>
   <style>
@@ -27,7 +27,7 @@
   </style>
 </head>
 <body>
-  <nav><b>Acme Analytics</b><a href="#features">Features</a><a href="#pricing" class="pricing">Pricing</a><a href="#login">Log in</a></nav>
+  <nav><b>Acme Analytics</b><a href="#features">Features</a><a href="pricing.html" class="pricing">Pricing</a><a href="#login">Log in</a></nav>
   <section class="hero">
     <h1 id="headline">Analytics for growing teams</h1>
     <p class="subhead">Understand your customers with dashboards your whole team can use.</p>

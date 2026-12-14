@@ -54,6 +54,10 @@ def create_app() -> FastAPI:
         app.include_router(r)
 
     app.mount("/app/static", StaticFiles(directory=BASE_DIR / "static" / "app"), name="app-static")
+    demo_dir = BASE_DIR.parent / "demo"
+    if settings.serve_demo and demo_dir.is_dir():
+        # A fake "client website" for demos, served from the same origin.
+        app.mount("/demo", StaticFiles(directory=demo_dir, html=True), name="demo")
 
     @app.get("/healthz")
     def health():

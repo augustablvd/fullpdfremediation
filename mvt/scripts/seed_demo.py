@@ -52,11 +52,18 @@ def simulate(db, exp, rates, days=16, per_day=900, revenue_goal=None):
     db.flush()
 
 
-def main():
+DEMO_KEY = "demo"
+
+
+def main(site_key: str = DEMO_KEY) -> str:
     init_db()
     with SessionLocal() as db:
-        site = Site(name="Acme Analytics (demo)", site_key="demo" + format(rng.getrandbits(48), "012x"),
-                    domains=["localhost", "acme.example"], active=True, settings={"clickTracking": True})
+        if db.query(Site).filter_by(site_key=site_key).first():
+            print(f"Demo site already exists (key {site_key}) — skipping seed")
+            return site_key
+        # No domain lock, so the demo also works through a tunnel or on a temporary host.
+        site = Site(name="Acme Analytics (demo)", site_key=site_key,
+                    domains=[], active=True, settings={"clickTracking": True})
         db.add(site)
         db.flush()
 
@@ -64,7 +71,8 @@ def main():
         ab = Experiment(site_id=site.id, name="Homepage hero: benefit-led headline", type="ab", status="running",
                         hypothesis="Because session recordings show visitors skim past a generic headline, a concrete "
                                    "benefit-led headline and a stronger CTA will increase sign-up clicks.",
-                        url_rules=[{"type": "contains", "value": "localhost:8001", "include": True}],
+                        url_rules=[{"type": "contains", "value": "/demo/", "include": True},
+                                   {"type": "contains", "value": "pricing", "include": False}],
                         settings={"stats_engine": "sequential", "mde": 0.1})
         db.add(ab)
         db.flush()
@@ -127,8 +135,8 @@ def main():
                               redirect_url="https://acme.example/lp-short")])
         db.commit()
         print(f"Seeded site '{site.name}' with key {site.site_key}")
-        print(f"Demo client page: http://localhost:8001/index.html?key={site.site_key}")
+        return site.site_key
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1] if len(sys.argv) > 1 else DEMO_KEY)
