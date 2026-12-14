@@ -121,7 +121,7 @@
   var isBot = BOT_RE.test(navigator.userAgent || "") || navigator.webdriver === true;
   var dnt = S.respectDnt && (navigator.doNotTrack === "1" || window.doNotTrack === "1" || navigator.globalPrivacyControl === true);
   var optedOut = readCookie("_ll_optout") === "1";
-  var domainOk = !CFG.domains || !CFG.domains.length || CFG.domains.some(function (d) {
+  var domainOk = !CFG.domains || !CFG.domains.length || CFG.domains.concat(S.linkedDomains || []).some(function (d) {
     var h = loc.hostname; return h === d || h.slice(-(d.length + 1)) === "." + d;
   });
 
@@ -130,6 +130,53 @@
   var isNew = !vid;
   if (!vid) vid = uuid();
   var sid = readCookie("_ll_sid") || uuid();
+
+  // ------------------------------------------------- cross-domain hand-off --
+  // Links between the site's own domains (e.g. www.acme.com -> quote.acme-insurance.com)
+  // carry ?_llx=vid~sid~time~assignments so the visitor, their variations and their
+  // journey continue on the other domain. Only fresh hand-offs are accepted.
+  var HANDOFF_PARAM = "_llx";
+  (function adoptHandoff() {
+    var raw = params[HANDOFF_PARAM];
+    if (!raw) return;
+    var parts = String(raw).split("~");
+    var age = Date.now() - (+parts[2] || 0);
+    if (/^[\w-]{8,64}$/.test(parts[0] || "") && age < 600000 && age > -120000) {
+      vid = parts[0];
+      isNew = false;
+      if (/^[\w-]{8,64}$/.test(parts[1] || "")) sid = parts[1];
+      (parts[3] || "").split("|").forEach(function (p) {
+        var kv = p.split(".");
+        if (kv.length === 2 && /^\d+$/.test(kv[0]) && /^\d+$/.test(kv[1])) assignments[kv[0]] = +kv[1];
+      });
+      log("visitor handed off from another domain");
+    }
+    // Keep the ID out of the address bar, bookmarks and shared links.
+    try {
+      var u = new URL(loc.href);
+      u.searchParams["delete"](HANDOFF_PARAM);
+      history.replaceState(history.state, "", u.toString());
+      delete params[HANDOFF_PARAM];
+    } catch (e) { /* old browser: harmless */ }
+  })();
+  function hostMatches(host, d) { d = String(d || "").toLowerCase().replace(/^\./, ""); return !!d && (host === d || host.slice(-(d.length + 1)) === "." + d); }
+  function linkedHost(host) {
+    host = String(host || "").toLowerCase();
+    if (!host || host === loc.hostname.toLowerCase()) return false;
+    return (CFG.domains || []).concat(S.linkedDomains || []).some(function (d) { return hostMatches(host, d); });
+  }
+  function handoffValue() {
+    var a = Object.keys(assignments).map(function (k) { return k + "." + assignments[k]; }).join("|");
+    return [vid, sid, Date.now(), a].join("~");
+  }
+  function decorate(url) {
+    try {
+      var u = new URL(url, loc.href);
+      if (!/^https?:$/.test(u.protocol) || !linkedHost(u.hostname) || !consent) return url;
+      u.searchParams.set(HANDOFF_PARAM, handoffValue());
+      return u.toString();
+    } catch (e) { return url; }
+  }
   function persistIds() {
     writeCookie("_ll_vid", vid, 395); lsSet("_ll_vid", vid);
     writeCookie("_ll_sid", sid, 1 / 48); // 30-minute rolling session
@@ -577,7 +624,33 @@
     return parts.join(" > ");
   }
 
+  // Where visitors go next: links to the site's other domains carry the visitor along;
+  // links to anyone else's site are recorded as exits (domain and path only).
+  function exitTo(href, text) {
+    try {
+      var u = new URL(href, loc.href);
+      if (!/^https?:$/.test(u.protocol) || u.hostname.toLowerCase() === loc.hostname.toLowerCase() || linkedHost(u.hostname)) return false;
+      send({ type: "exit", dest: u.protocol + "//" + u.host + u.pathname, text: String(text || "").trim().slice(0, 80), exps: currentExps() });
+      flush(true);
+      return true;
+    } catch (e) { return false; }
+  }
+  function followLink(a) {
+    if (!a || !a.getAttribute) return;
+    var href = a.getAttribute("href");
+    if (!href || /^(#|javascript:|mailto:|tel:)/i.test(href)) return;
+    var dest = decorate(href);
+    if (dest !== href) { a.setAttribute("href", dest); return; }
+    exitTo(href, a.innerText || a.getAttribute("aria-label") || "");
+  }
+  // Forms that feed a CRM can carry the visitor ID: <input type="hidden" name="liftlab_vid">.
+  function fillVisitorFields(root) {
+    if (!consent || !root || !root.querySelectorAll) return;
+    [].forEach.call(root.querySelectorAll('input[name="liftlab_vid"],input[data-liftlab-vid]'), function (i) { i.value = vid; });
+  }
+
   function bindGoalListeners() {
+    fillVisitorFields(document);
     document.addEventListener("click", function (ev) {
       var t = ev.target;
       goalCandidates(function (g) { return g.type === "click" || g.type === "engagement"; }).forEach(function (c) {
@@ -586,6 +659,7 @@
           fireGoal(c.exp, c.goal, { sel: c.goal.selector });
         }
       });
+      followLink(closest(t, "a[href]"));
       if (S.clickTracking) {
         var el = closest(t, "a,button,input,select,textarea,label,[role=button],[onclick],[data-ll-track]") || t;
         var docW = Math.max(document.documentElement.scrollWidth, 1);
@@ -593,7 +667,18 @@
           x: ev.pageX / docW, y: ev.pageY, exps: currentExps() });
       }
     }, true);
+    document.addEventListener("auxclick", function (ev) { followLink(closest(ev.target, "a[href]")); }, true);
     document.addEventListener("submit", function (ev) {
+      var form = ev.target;
+      fillVisitorFields(form);
+      if (form && form.getAttribute) {
+        var action = form.getAttribute("action");
+        if (action) {
+          var dest = decorate(action);
+          if (dest !== action) form.setAttribute("action", dest);
+          else exitTo(action, "form");
+        }
+      }
       goalCandidates(function (g) { return g.type === "form_submit"; }).forEach(function (c) {
         if (c.goal.urlRules && c.goal.urlRules.length && !urlMatches(c.goal.urlRules)) return;
         if (!c.goal.selector || closest(ev.target, c.goal.selector)) fireGoal(c.exp, c.goal);
@@ -666,6 +751,7 @@
       return null;
     },
     visitorId: function () { return vid; },
+    decorate: decorate,
     active: function () { return activeExps; },
     flush: flush,
     version: "1.0.0"

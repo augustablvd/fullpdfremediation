@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your quote — Y'Allstate (demo client site)</title>
+  <script>
+    (function () {
+      var p = new URLSearchParams(location.search);
+      var key = p.get("key") || "demo", host = p.get("liftlab") || location.origin;
+      document.write('<script src="' + host + '/s/' + encodeURIComponent(key) + '.js"><\/script>');
+    })();
+  </script>
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <div class="utility">
+    <div class="wrap">
+      <a href="index.html" class="explore">Explore Y'Allstate <span class="chev">▾</span></a>
+      <div class="utility-right"><a href="#">Chicago, IL 60601</a><a href="#">Español</a><a href="#login">Log in</a></div>
+    </div>
+  </div>
+  <header class="masthead" data-compid="YAllstateHeader-1f3c">
+    <div class="wrap">
+      <a href="index.html" class="brand"><span class="logo">Y'Allstate</span><span class="tagline">an acme company</span></a>
+      <nav>
+        <a href="quote.html" data-funnel="quote.html" class="pill">get a quote <span class="chev">▾</span></a>
+        <a href="pricing.html">Insurance &amp; more <span class="chev">▾</span></a>
+        <a href="#">Claims <span class="chev">▾</span></a>
+        <a href="#">Find an agent</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero page-hero wrap" data-compid="YAllstateQuoteDone-2b85">
+      <div>
+        <p class="funnel-note">Quote site · step 2 of 2</p>
+        <h1>your estimate: $87 / month</h1>
+        <p>An agent will be in touch. (Demo price, not a real quote.)</p>
+      </div>
+    </section>
+    <section class="quote-form wrap">
+      <p class="demo-crm">Demo: your CRM received this lead with LiftLab visitor ID <code id="vid">…</code>.
+        When the sale closes, your CRM or server reports it to LiftLab (see the experiment's Journey tab).</p>
+      <button class="cta" type="button" id="won">Simulate the sale closing</button>
+      <p id="won-msg" class="demo-crm" hidden>Recorded <code>deal_won</code> for this visitor.</p>
+    </section>
+  </main>
+
+  <footer><div class="wrap"><p>Y'Allstate is a fictional company used to demonstrate LiftLab, not a real insurer. An Acme company.</p></div></footer>
+  <script>
+    // In production the CRM would POST deal_won to /api/sites/:id/events with an API key.
+    // Here the browser sends it so the demo needs no setup.
+    var q = new URLSearchParams(location.search);
+    document.getElementById("vid").textContent = q.get("liftlab_vid") || (window.liftlab && liftlab.visitorId && liftlab.visitorId()) || "(not set)";
+    document.getElementById("won").onclick = function () {
+      window.liftlab && liftlab.push(["track", "deal_won", { revenue: 1044 }]);
+      document.getElementById("won-msg").hidden = false;
+    };
+  </script>
+</body>
+</html>

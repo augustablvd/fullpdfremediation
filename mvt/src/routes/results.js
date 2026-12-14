@@ -1,6 +1,7 @@
 import { Router } from "express";
 import * as stats from "../stats.js";
 import { analyze, clickReport } from "../analysis.js";
+import { journeyReport, journeyRows } from "../journey.js";
 import { db, fromRow } from "../db.js";
 import { bad, HttpError, intParam, numField } from "../http.js";
 import { loadExperiment } from "../models.js";
@@ -10,6 +11,10 @@ const router = Router();
 
 router.get("/experiments/:id/results", auth, async (req, res) => {
   res.json(await analyze(await loadExperiment(intParam(req.params.id))));
+});
+
+router.get("/experiments/:id/journey", auth, async (req, res) => {
+  res.json(await journeyReport(await loadExperiment(intParam(req.params.id))));
 });
 
 router.get("/experiments/:id/clicks", auth, async (req, res) => {
@@ -160,6 +165,10 @@ router.get("/experiments/:id/export/:kind", auth, async (req, res) => {
     return stream(res, paged(() => db("events").where({ experiment_id: exp.id }), eventRow), EVENT_COLUMNS, format,
       `experiment${exp.id}_events`);
   }
+  if (kind === "journeys") {
+    const cols = ["visitor_id", "variation_id", "variation_key", "step", "ts", "type", "url", "detail", "session_id"];
+    return stream(res, journeyRows(exp), cols, format, `experiment${exp.id}_journeys`);
+  }
   if (kind === "summary") {
     const report = await analyze(exp, { includeSeries: false });
     if (format === "json") return res.json(report);
@@ -181,7 +190,7 @@ router.get("/experiments/:id/export/:kind", auth, async (req, res) => {
     }
     return stream(res, rows, cols, format, `experiment${exp.id}_summary`);
   }
-  throw new HttpError(404, "Unknown export (assignments, conversions, events, summary)");
+  throw new HttpError(404, "Unknown export (assignments, conversions, events, journeys, summary)");
 });
 
 export default router;

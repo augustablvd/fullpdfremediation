@@ -10,6 +10,8 @@ export const DEFAULT_SITE_SETTINGS = {
   respectDnt: false,
   requireConsent: false,
   cookieDomain: "",
+  // Other domains in the funnel (they run the same snippet). Links to them carry the visitor along.
+  linkedDomains: [],
   // Attribute used when a variation's "Target section" is a bare value (e.g. data-compid="…").
   targetAttribute: DEFAULT_TARGET_ATTRIBUTE,
   analytics: {

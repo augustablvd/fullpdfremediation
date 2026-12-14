@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Get a quote — Y'Allstate (demo client site)</title>
+  <script>
+    (function () {
+      var p = new URLSearchParams(location.search);
+      var key = p.get("key") || "demo", host = p.get("liftlab") || location.origin;
+      document.write('<script src="' + host + '/s/' + encodeURIComponent(key) + '.js"><\/script>');
+    })();
+  </script>
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <div class="utility">
+    <div class="wrap">
+      <a href="index.html" class="explore">Explore Y'Allstate <span class="chev">▾</span></a>
+      <div class="utility-right"><a href="#">Chicago, IL 60601</a><a href="#">Español</a><a href="#login">Log in</a></div>
+    </div>
+  </div>
+  <header class="masthead" data-compid="YAllstateHeader-1f3c">
+    <div class="wrap">
+      <a href="index.html" class="brand"><span class="logo">Y'Allstate</span><span class="tagline">an acme company</span></a>
+      <nav>
+        <a href="quote.html" data-funnel="quote.html" class="pill">get a quote <span class="chev">▾</span></a>
+        <a href="pricing.html">Insurance &amp; more <span class="chev">▾</span></a>
+        <a href="#">Claims <span class="chev">▾</span></a>
+        <a href="#">Find an agent</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero page-hero wrap" data-compid="YAllstateQuoteHero-41d0">
+      <div>
+        <p class="funnel-note">Quote site · this page is on a different domain from the homepage</p>
+        <h1>let’s get your quote</h1>
+        <p>Step 1 of 2 · tell us about your car.</p>
+      </div>
+    </section>
+    <section class="quote-form wrap" data-compid="YAllstateQuoteForm-9c27">
+      <form action="quote-thanks.html" method="get" onsubmit="liftlab.push(['track','quote_submitted'])">
+        <label>ZIP code <input name="zip" inputmode="numeric" pattern="[0-9]{5}" placeholder="60601" required></label>
+        <label>Vehicle year <input name="year" inputmode="numeric" placeholder="2021" required></label>
+        <label>Email <input name="email" type="email" placeholder="you@example.com"></label>
+        <!-- Lead forms carry the LiftLab visitor ID to your CRM; the snippet fills it in. -->
+        <input type="hidden" name="liftlab_vid">
+        <button class="cta" type="submit">see my price</button>
+      </form>
+    </section>
+  </main>
+
+  <footer><div class="wrap"><p>Y'Allstate is a fictional company used to demonstrate LiftLab, not a real insurer. An Acme company.</p></div></footer>
+</body>
+</html>

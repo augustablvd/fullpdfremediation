@@ -69,7 +69,8 @@ function hostAllowed(site, req) {
   if (!site.domains?.length) return true;
   const host = hostOf(req.get("origin") || req.get("referer") || "");
   if (!host) return true; // sendBeacon from some browsers omits Origin; data is still bot/rate filtered
-  return site.domains.some((d) => host === d || host.endsWith("." + d));
+  const linked = Array.isArray(site.settings?.linkedDomains) ? site.settings.linkedDomains : [];
+  return [...site.domains, ...linked].some((d) => host === d || host.endsWith("." + d));
 }
 
 const cors = (res) => res.set(CORS);
@@ -205,7 +206,7 @@ export async function ingest(site, payload, { country: ctry = "", qa = false } =
           }, ["experiment_id", "goal_id", "visitor_id"], ["count", "revenue"], trx);
           counts.conversions++;
         }
-      } else if (["click", "pageview", "custom"].includes(etype)) {
+      } else if (["click", "pageview", "custom", "exit"].includes(etype)) {
         const exm = ev.exps && typeof ev.exps === "object" && !Array.isArray(ev.exps) ? ev.exps : {};
         row.props.exps = Object.fromEntries(Object.entries(exm).slice(0, 50).map(([k, v]) => [String(k), v]));
         if (etype === "click") {
@@ -213,6 +214,15 @@ export async function ingest(site, payload, { country: ctry = "", qa = false } =
             selector: String(ev.sel ?? "").slice(0, 500), element_text: String(ev.text ?? "").slice(0, 255),
             x: num(ev.x), y: num(ev.y),
           });
+        } else if (etype === "exit") {
+          // Off-site destination: keep scheme, host and path only (no query strings).
+          let dest = "";
+          try {
+            const u = new URL(String(ev.dest ?? ""));
+            if (["http:", "https:"].includes(u.protocol)) dest = `${u.protocol}//${u.host}${u.pathname}`;
+          } catch { /* invalid URL */ }
+          if (!dest) continue;
+          Object.assign(row, { selector: dest.slice(0, 500), element_text: String(ev.text ?? "").slice(0, 255) });
         } else if (etype === "custom") {
           Object.assign(row, { selector: String(ev.name ?? "").slice(0, 500), value: num(ev.value) });
           if (ev.props && typeof ev.props === "object" && !Array.isArray(ev.props)) {

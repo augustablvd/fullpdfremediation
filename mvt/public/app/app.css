@@ -172,3 +172,13 @@ details > summary { cursor: pointer; font-weight: 600; color: var(--muted); padd
   main { max-width: none; padding: 0; }
   .card { border: 0; box-shadow: none; }
 }
+
+/* Journey */
+.tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 999px; background: var(--panel-2); color: var(--muted); font-weight: 600; }
+.share { height: 4px; background: var(--panel-2); border-radius: 999px; margin-top: 3px; overflow: hidden; min-width: 60px; }
+.share > span { display: block; height: 100%; background: var(--accent); }
+.journey-key { max-width: 420px; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+.funnel-step { gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+.funnel-step > input[data-k="name"] { flex: 1 1 180px; }
+.funnel-step > select[data-k="type"] { flex: 0 1 210px; width: auto; }
+.funnel-step > [data-k="value"] { flex: 1 1 180px; }

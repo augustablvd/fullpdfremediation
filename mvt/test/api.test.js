@@ -353,3 +353,91 @@ test("section HTML: needs a target, ships in the payload, loads from the live pa
     page.close();
   }
 });
+
+test("journeys: next steps, funnel across domains, exits, CRM events and export", async () => {
+  const { site, exp } = await setupExperiment();
+  const [control, b] = exp.variations;
+  const revenueGoal = (await client.post(`/api/experiments/${exp.id}/goals`, { name: "Deal won", type: "custom", event_name: "deal_won" })).json;
+  await client.post(`/api/experiments/${exp.id}/goals`, { name: "CTA", type: "click", selector: ".cta" });
+  let r = await client.patch(`/api/experiments/${exp.id}`, { settings: { funnel: [
+    { name: "Quote form", type: "url", value: "/quote" },
+    { name: "", type: "event", value: "quote_submitted" },
+    { name: "Deal won", type: "event", value: "deal_won" },
+    { name: "junk", type: "nope", value: "" },
+  ] } });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.settings.funnel.length, 3);
+  assert.equal(r.json.settings.funnel[1].name, "quote_submitted");
+  await client.post(`/api/experiments/${exp.id}/start`);
+  await client.post(`/api/sites/${site.id}/activate`, { active: true });
+  const s = await siteByKey(site.site_key);
+
+  const home = "https://www.acme.test/";
+  // Control visitor: reload, pricing, then the quote site on another domain, submits.
+  await ingest(s, { vid: "visitorA001", events: [
+    { type: "pageview", url: home, exps: {} },
+    { type: "exposure", e: exp.id, v: control.id, url: home },
+    { type: "pageview", url: home + "?x=1", exps: { [exp.id]: control.id } },
+    { type: "pageview", url: "https://www.acme.test/pricing", exps: { [exp.id]: control.id } },
+    { type: "pageview", url: "https://quote.acme-insure.test/quote", exps: { [exp.id]: control.id } },
+    { type: "custom", name: "quote_submitted", exps: { [exp.id]: control.id } },
+  ] });
+  // Variant visitor: leaves for another site (query string must not be stored).
+  await ingest(s, { vid: "visitorB001", events: [
+    { type: "exposure", e: exp.id, v: b.id, url: home },
+    { type: "exit", dest: "https://partner.example/offer?email=a@b.c", text: "Partner", exps: { [exp.id]: b.id } },
+  ] });
+  // Variant visitor who goes straight to the quote site and later closes (via the CRM).
+  await ingest(s, { vid: "visitorB002", events: [
+    { type: "exposure", e: exp.id, v: b.id, url: home },
+    { type: "pageview", url: "https://quote.acme-insure.test/quote", exps: { [exp.id]: b.id } },
+    { type: "custom", name: "quote_submitted", exps: { [exp.id]: b.id } },
+  ] });
+  // QA traffic is ignored.
+  await ingest(s, { vid: "visitorQA01", qa: true, events: [{ type: "exposure", e: exp.id, v: b.id, url: home }] }, { qa: true });
+
+  // The CRM reports the sale with an API key.
+  const key = (await client.post("/api/keys", { name: "crm" })).json.key;
+  const anon = new (client.constructor)(client.base);
+  r = await anon.post(`/api/sites/${site.id}/events`, { visitor_id: "visitorB002", name: "deal_won", value: 1044 },
+    { headers: { authorization: `Bearer ${key}` } });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.results[0].conversions, 1);
+  assert.equal((await anon.post(`/api/sites/${site.id}/events`, { visitor_id: "x", name: "deal_won" },
+    { headers: { authorization: `Bearer ${key}` } })).status, 400);
+  const results = (await client.get(`/api/experiments/${exp.id}/results`)).json;
+  const won = results.goals.find((g) => g.goal_id === revenueGoal.id);
+  assert.equal(won.variations.find((v) => v.variation_id === b.id).conversions, 1);
+
+  const j = (await client.get(`/api/experiments/${exp.id}/journey`)).json;
+  assert.equal(j.main_host, "acme.test");
+  const sum = Object.fromEntries(j.summary.map((x) => [x.variation_id, x]));
+  assert.equal(sum[control.id].exposed, 1);
+  assert.equal(sum[control.id].continued, 1);
+  assert.equal(sum[control.id].pages_per_visitor, 2); // reload of the tested page doesn't count
+  assert.equal(sum[b.id].exposed, 2);
+  assert.equal(sum[b.id].exited, 1);
+  const next = Object.fromEntries(j.next_steps.map((x) => [x.key, x]));
+  assert.ok(next["/pricing"], JSON.stringify(j.next_steps));
+  assert.ok(next["quote.acme-insure.test/quote"]);
+  assert.ok(next["↗ partner.example"]);
+  assert.ok(j.paths.some((p) => p.key === "/pricing → quote.acme-insure.test/quote → (end)"), JSON.stringify(j.paths));
+  assert.ok(j.domains.some((d) => d.key === "quote.acme-insure.test"));
+  const [quoteStep, submitted, dealWon] = j.funnel;
+  const cell = (step, vid) => step.variations.find((c) => c.variation_id === vid);
+  assert.equal(cell(quoteStep, control.id).reached, 1);
+  assert.equal(cell(quoteStep, b.id).reached, 1);
+  assert.equal(cell(submitted, b.id).rate, 0.5);
+  assert.equal(cell(dealWon, b.id).reached, 1);
+  assert.equal(cell(dealWon, control.id).reached, 0);
+  assert.ok("p_value" in cell(submitted, b.id));
+
+  // Raw exit rows keep no query string; the journeys export lists steps after exposure only.
+  const exitRow = await (await import("../src/db.js")).db("events").where({ type: "exit" }).first();
+  assert.equal(exitRow.selector, "https://partner.example/offer");
+  const csv = (await client.get(`/api/experiments/${exp.id}/export/journeys?format=csv`)).text;
+  const lines = csv.trim().split(/\r?\n/);
+  assert.ok(lines[0].startsWith("visitor_id,variation_id,variation_key,step"));
+  assert.ok(!lines.some((l) => l.startsWith("visitorQA01")));
+  assert.equal(lines.filter((l) => l.startsWith("visitorA001")).length, 5); // exposure + 3 pages + custom
+});

@@ -12,6 +12,7 @@ LiftLab runs on **your** server. You add one snippet to a client's site, and a p
 | **Section targeting** | Pin each variation to one section of the page by its `data-compid` (or any attribute or CSS selector). Replace its HTML (loaded from the live page, then edited), and its CSS, changes and JS are scoped to that section, visitors are counted only when the section actually renders (in every arm, control included), and Claude sees only that section's HTML |
 | **Rendering** | Synchronous snippet with anti-flicker and a timeout, CSS injection, declarative DOM changes applied as elements appear (MutationObserver, so it works on React/Vue/SPAs), sandboxed variation JS with `ll.waitFor` helpers |
 | **Goals** | Click (one goal can cover many elements via comma-separated selectors), **point-and-click element picker on the live site** with bulk goal creation, page view, form submit, scroll depth, time on page, engagement, custom events, **revenue** |
+| **Journeys** | Where visitors went after they qualified, per variation: next page, top paths, other sites they left for, pages per visitor, and an ordered **sales funnel** with lift and significance at each step. Follows visitors across your own domains (quote and checkout sites) and into your CRM (hidden `liftlab_vid` form field plus a server-to-server events API) |
 | **Analytics** | Records every click (click maps and top elements per variation), exposures, page views and custom events. Exposures are mirrored into the client's own analytics: `dataLayer`, GA4 `experience_impression`, Segment "Experiment Viewed", Mixpanel `$experiment_started`, Heap, Clarity and Hotjar |
 | **Statistics** | Sequential testing with always-valid mSPRT p-values and intervals (safe to check any time), fixed-horizon z-test, Bayesian P(beat control) / P(best) / expected loss, Welch's t-test for revenue per visitor, Wilson and delta-method intervals, Holm-Bonferroni correction, **SRM detection**, power and MDE, segments (device/browser/new vs returning), cumulative time series |
 | **Planning** | Sample-size and duration calculator (rounded up to whole weeks), detectable-lift-by-duration, estimated days remaining, minimum-runtime guardrail against novelty and day-of-week effects, plain-English recommendation |
@@ -91,6 +92,25 @@ With a target set:
 - **Design → code** sends Claude only that section's HTML. Its code is written relative to the section.
 
 The experiment-wide CSS/JS box is never scoped.
+
+### Journeys and sales funnels
+
+The **Journey** tab shows what each variation's visitors did *after* they qualified: the next page, the top three-step paths, the domains they reached, and the other sites they left for. Define your funnel steps there (a page URL, a custom event, a goal, or leaving for a partner site) and each step gets a rate, lift and significance per variation.
+
+To follow visitors through the whole funnel:
+
+1. **Your other domains** (a separate quote or checkout site): install the same snippet there and list the domain under **Site settings → Funnel domains**. Links and form posts between your domains carry `?_llx=…` with the visitor ID and their variations. The receiving page adopts it within 10 minutes and removes it from the address bar.
+2. **Your CRM**: add `<input type="hidden" name="liftlab_vid">` to lead forms. The snippet fills it in with the visitor's ID. (`liftlab.visitorId()` and `liftlab.decorate(url)` cover JavaScript navigation.)
+3. **Later stages**, reported from your CRM or server with an API key:
+   ```bash
+   curl -X POST https://liftlab.example.com/api/sites/1/events \
+     -H "Authorization: Bearer ll_…" -H "Content-Type: application/json" \
+     -d '{"visitor_id": "<liftlab_vid>", "name": "deal_won", "value": 12000}'
+   ```
+   The event is used as a funnel step. If a running experiment has a custom goal with that event name, or a revenue goal, it also counts as a conversion.
+4. **Other people's sites**: the snippet records the click that left your site (domain and path, no query string), but it can't see what happens on their site.
+
+Raw data: **Export → journeys** (CSV/NDJSON) lists every step after each visitor qualified. The demo homepage's quote links go to the same server on `127.0.0.1`, a different site as far as the browser is concerned, so you can watch the hand-off work.
 
 ### Tracking API (on the client site)
 

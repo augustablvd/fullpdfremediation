@@ -6,6 +6,7 @@ import { arr, bad, has, intParam, notFound, obj, reqStr, str } from "../http.js"
 import { loadSite, siteDict } from "../models.js";
 import { audit, auth, requireRole } from "../security.js";
 import { invalidate } from "../snippet.js";
+import { ingest } from "./public.js";
 
 const router = Router();
 const newSiteKey = () => crypto.randomBytes(8).toString("hex");
@@ -55,11 +56,48 @@ router.patch("/sites/:id", requireRole("editor"), async (req, res) => {
   if (has(req.body, "domains") && req.body.domains !== null) patch.domains = cleanDomains(arr(req.body, "domains"));
   if (has(req.body, "settings") && req.body.settings !== null) {
     patch.settings = { ...(site.settings || {}), ...obj(req.body, "settings") };
+    if ("linkedDomains" in patch.settings) patch.settings.linkedDomains = cleanDomains(arr(patch.settings, "linkedDomains"));
   }
   await update("sites", site.id, patch);
   await audit(req.user, "site.update", "site", site.id);
   invalidate(site.site_key);
   res.json(siteDict(await loadSite(site.id)));
+});
+
+/**
+ * Server-to-server events, for funnel steps the snippet can't see: a CRM stage change,
+ * a signed contract, an offline sale. Identify the visitor by the ID the snippet put in
+ * the form's hidden "liftlab_vid" field (or liftlab.visitorId()).
+ *   POST /api/sites/:id/events  { visitor_id, name, value?, url? }   or   { events: [ ... ] }
+ * Matching custom/revenue goals of running experiments the visitor is in are converted.
+ */
+router.post("/sites/:id/events", requireRole("editor"), async (req, res) => {
+  const site = await loadSite(intParam(req.params.id));
+  const list = Array.isArray(req.body?.events) ? req.body.events : [req.body || {}];
+  if (!list.length || list.length > 100) throw bad("Send between 1 and 100 events");
+  const results = [];
+  for (const item of list) {
+    const vid = String(item?.visitor_id ?? "").trim();
+    const name = String(item?.name ?? "").trim().slice(0, 255);
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(vid)) throw bad("visitor_id is missing or invalid");
+    if (!name) throw bad("name is required");
+    const value = item.value === undefined || item.value === null || item.value === "" ? null : Number(item.value);
+    if (value !== null && !Number.isFinite(value)) throw bad("value must be a number");
+    const assigned = await db("assignments as a").join("experiments as e", "e.id", "a.experiment_id")
+      .where({ "e.site_id": site.id, "a.visitor_id": vid }).select("a.experiment_id", "a.variation_id", "e.status");
+    const exps = Object.fromEntries(assigned.map((a) => [String(a.experiment_id), a.variation_id]));
+    const events = [{ type: "custom", name, value, url: String(item.url ?? ""), exps, props: { source: "server" } }];
+    const running = assigned.filter((a) => a.status === "running").map((a) => a.experiment_id);
+    const goals = (running.length ? await db("goals").whereIn("experiment_id", running) : []).filter((g) =>
+      (g.type === "custom" && g.event_name === name) ||
+      (g.type === "revenue" && value !== null && (!g.event_name || g.event_name === name)));
+    for (const g of goals) {
+      events.push({ type: "goal", e: g.experiment_id, g: g.id, value: g.type === "revenue" ? value : null, url: String(item.url ?? "") });
+    }
+    const counts = await ingest(site, { vid, sid: "server", isNew: false, device: "", browser: "", events });
+    results.push({ visitor_id: vid, name, experiments: Object.keys(exps).length, conversions: counts.conversions });
+  }
+  res.json({ ok: true, results });
 });
 
 router.delete("/sites/:id", requireRole("admin"), async (req, res) => {

@@ -328,6 +328,8 @@ async function siteSettings(site, el) {
         <label class="field"><span>Domains</span><input type="text" name="domains" value="${esc((site.domains || []).join(", "))}"></label>
         <label class="field"><span>Cookie domain</span><input type="text" name="cookieDomain" value="${esc(s.cookieDomain)}" placeholder=".acme.com">
           <div class="help">Set to share visitor IDs across subdomains (needed for split-URL tests between subdomains).</div></label>
+        <label class="field"><span>Funnel domains</span><input type="text" name="linkedDomains" value="${esc((s.linkedDomains || []).join(", "))}" placeholder="quote.acme-insurance.com, checkout.acme.com">
+          <div class="help">Other domains in your funnel that run this same snippet. Links and forms to them (and to the domains above) carry the visitor and their variation along, so the Journey report follows them.</div></label>
         <label class="field"><span>Section attribute</span><input type="text" name="targetAttribute" value="${esc(s.targetAttribute || "data-compid")}" placeholder="data-compid">
           <div class="help">The attribute your page uses to identify sections. A variation's "Target section" value is matched against it, e.g. <code>${esc(s.targetAttribute || "data-compid")}="Hero-123"</code>.</div></label>
       </div>
@@ -360,7 +362,7 @@ async function siteSettings(site, el) {
     await guarded(e.submitter, async () => {
       await PATCH(`/api/sites/${site.id}`, {
         name: d.name, domains: d.domains.split(/[\s,]+/).filter(Boolean),
-        settings: { cookieDomain: d.cookieDomain, targetAttribute: (d.targetAttribute || "").trim() || "data-compid", antiFlicker: d.antiFlicker, clickTracking: d.clickTracking,
+        settings: { cookieDomain: d.cookieDomain, linkedDomains: String(d.linkedDomains || "").split(/[\s,]+/).filter(Boolean), targetAttribute: (d.targetAttribute || "").trim() || "data-compid", antiFlicker: d.antiFlicker, clickTracking: d.clickTracking,
           requireConsent: d.requireConsent, respectDnt: d.respectDnt, antiFlickerMs: d.antiFlickerMs, analytics },
       });
       toast("Saved");
@@ -399,7 +401,7 @@ async function siteExport(site, el) {
 async function viewExperiment(expId, tab = "results") {
   const exp = await GET(`/api/experiments/${expId}`);
   const site = await GET(`/api/sites/${exp.site_id}`);
-  const tabs = [["results", "Results"], ["variations", exp.type === "mvt" ? "Factors & combinations" : "Variations"],
+  const tabs = [["results", "Results"], ["journey", "Journey"], ["variations", exp.type === "mvt" ? "Factors & combinations" : "Variations"],
     ["goals", "Goals"], ["targeting", "Targeting"], ["settings", "Stats & settings"], ["casestudy", "Case study"], ["export", "Export"]];
   main.innerHTML = `
     <div class="page-head">
@@ -414,7 +416,7 @@ async function viewExperiment(expId, tab = "results") {
     <section id="tab"></section>`;
   renderLifecycle(exp);
   const el = $("#tab");
-  const views = { results: expResults, variations: exp.type === "mvt" ? expFactors : expVariations, goals: expGoals,
+  const views = { results: expResults, journey: expJourney, variations: exp.type === "mvt" ? expFactors : expVariations, goals: expGoals,
     targeting: expTargeting, settings: expSettings, casestudy: expCaseStudy, export: expExport };
   await (views[tab] || expResults)(exp, el, site);
 }
@@ -1070,6 +1072,103 @@ async function expSettings(exp, el) {
         settings: { stats_engine: d.stats_engine, confidence: Number(d.confidence), power: Number(d.power), mde: d.mde_pct / 100,
           min_runtime_days: d.min_runtime_days, min_conversions: d.min_conversions, correction: d.correction, daily_visitors: d.daily_visitors } });
       toast("Settings saved");
+    });
+  };
+}
+
+// ---------------------------------------------------------------- journey --
+const STEP_TYPES = [["url", "Page URL contains"], ["event", "Custom event named"], ["goal", "Goal"], ["exit", "Left to site containing"]];
+
+async function expJourney(exp, el, site) {
+  if (exp.status === "draft") {
+    el.innerHTML = `<div class="card empty"><div class="big">🧭</div><p>Once the test is live, this shows where visitors went after they qualified: next pages, paths through your funnel (across your own domains), and which other sites they left for.</p></div>`;
+    return;
+  }
+  const r = await GET(`/api/experiments/${exp.id}/journey`);
+  const vcols = exp.variations.map((v) => `<th class="num">${esc(v.name)}</th>`).join("");
+  const bar = (share) => `<div class="share"><span style="width:${Math.min(100, Math.round(share * 100))}%"></span></div>`;
+  const shareTable = (rows, label, empty) => rows.length ? `<div class="table-wrap"><table><thead><tr><th>${label}</th>${vcols}</tr></thead><tbody>
+      ${rows.map((row) => `<tr><td class="journey-key">${esc(row.key)}</td>${row.variations.map((c) => `<td class="num">${pct(c.share, 1)}${bar(c.share)}</td>`).join("")}</tr>`).join("")}
+    </tbody></table></div>` : `<p class="muted">${empty}</p>`;
+  const funnel = (exp.settings && exp.settings.funnel) || [];
+  const goalOpts = (sel) => exp.goals.map((g) => `<option value="${g.id}" ${String(g.id) === String(sel) ? "selected" : ""}>${esc(g.name)}</option>`).join("");
+  const stepRow = (s = { type: "url", name: "", value: "" }) => `<div class="funnel-step row">
+      <input type="text" data-k="name" placeholder="Step name (e.g. Quote form)" value="${esc(s.name)}">
+      <select data-k="type">${STEP_TYPES.map(([k, l]) => `<option value="${k}" ${s.type === k ? "selected" : ""}>${l}</option>`).join("")}</select>
+      ${s.type === "goal" ? `<select data-k="value">${goalOpts(s.value)}</select>` : `<input type="text" data-k="value" placeholder="${s.type === "event" ? "deal_won" : s.type === "exit" ? "partner.com" : "/quote"}" value="${esc(s.value)}">`}
+      <button type="button" class="btn sm" data-rm title="Remove step" aria-label="Remove step">✕</button></div>`;
+  const ctrl = r.summary.find((s) => s.is_control) || r.summary[0];
+  el.innerHTML = `
+    <div class="card">
+      <h2>After qualifying</h2>
+      <p class="sub">What each visitor did next, in the ${r.window_days} days after they first saw the test. Pages are counted on any domain that runs the snippet${r.main_host ? ` (pages on ${esc(r.main_host)} are shown without the domain)` : ""}.</p>
+      <div class="table-wrap"><table><thead><tr><th>Variation</th><th class="num">Qualified</th><th class="num">Went to another page</th><th class="num">Left for another site</th><th class="num">Nothing further</th><th class="num">Pages after</th></tr></thead><tbody>
+        ${r.summary.map((s) => `<tr><td>${esc(s.name)}${s.is_control ? ' <span class="tag">control</span>' : ""}</td><td class="num">${num(s.exposed)}</td>
+          <td class="num">${pct(s.continued_rate, 1)}</td><td class="num">${pct(s.exited_rate, 1)}</td><td class="num">${pct(s.no_activity_rate, 1)}</td>
+          <td class="num">${s.pages_per_visitor.toFixed(2)}${s !== ctrl && ctrl.pages_per_visitor ? ` <span class="${s.pages_per_visitor >= ctrl.pages_per_visitor ? "pos" : "neg"} small">${signedPct(s.pages_per_visitor / ctrl.pages_per_visitor - 1)}</span>` : ""}</td></tr>`).join("")}
+      </tbody></table></div>
+      ${r.truncated ? `<p class="small muted">Very large test: only the first 500,000 events were analysed. Use the journeys export for everything.</p>` : ""}
+    </div>
+
+    <div class="card">
+      <h2>Funnel</h2>
+      <p class="sub">Define the steps of your sales funnel in order. A visitor reaches a step only after reaching the ones before it. Steps can be pages on any of your domains, events your site or CRM sends, goals, or leaving for a partner site.</p>
+      ${r.funnel.length ? `<div class="table-wrap"><table><thead><tr><th>Step</th>${exp.variations.map((v) => `<th class="num">${esc(v.name)}</th>`).join("")}</tr></thead><tbody>
+        <tr><td>Qualified for the test</td>${r.summary.map((s) => `<td class="num">${num(s.exposed)}<div class="small muted">100%</div></td>`).join("")}</tr>
+        ${r.funnel.map((st, i) => `<tr><td><b>${i + 1}. ${esc(st.name)}</b><div class="small muted">${esc((STEP_TYPES.find(([k]) => k === st.type) || [])[1] || "")} ${esc(st.type === "goal" ? (exp.goals.find((g) => String(g.id) === st.value) || {}).name || st.value : st.value)}</div></td>
+          ${st.variations.map((c) => `<td class="num">${pct(c.rate, 1)}${bar(c.rate)}<div class="small muted">${num(c.reached)} · ${pct(c.step_rate, 0)} of previous</div>
+            ${c.lift !== undefined ? `<div class="small ${c.significant ? (c.lift > 0 ? "pos" : "neg") : "muted"}">${signedPct(c.lift)} vs control${c.significant ? " ✓" : ""}${c.p_adjusted != null ? ` · p=${c.p_adjusted < 0.001 ? "<0.001" : c.p_adjusted.toFixed(3)}` : ""}</div>` : ""}</td>`).join("")}</tr>`).join("")}
+      </tbody></table></div>
+      <p class="small muted">✓ = significant at ${pct((exp.settings || {}).confidence || 0.95, 0)} confidence (fixed-horizon test${(exp.settings || {}).correction === "none" ? "" : ", Holm-corrected"}). Treat funnel steps that aren't your primary goal as supporting evidence.</p>` : ""}
+      <form id="funnel-form">
+        <div id="funnel-steps">${(funnel.length ? funnel : [{ type: "url", name: "", value: "" }]).map(stepRow).join("")}</div>
+        <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn sm" id="add-step">+ Add step</button>
+          <label class="small row" style="gap:6px">Count activity for <input type="number" id="jw" min="1" max="90" value="${r.window_days}" style="width:70px"> days after qualifying</label>
+          <button class="btn primary sm">Save funnel</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="grid cols-2">
+      <div class="card"><h2>Next step</h2><p class="sub">The first thing visitors did after qualifying.</p>${shareTable(r.next_steps, "Went to", "No activity yet.")}</div>
+      <div class="card"><h2>Domains reached</h2><p class="sub">Your own sites visited after qualifying (funnel domains appear here once visitors are handed off).</p>${shareTable(r.domains, "Domain", "No pages after qualifying yet.")}</div>
+    </div>
+    <div class="card"><h2>Top paths</h2><p class="sub">The first three steps after qualifying. ↗ means they left for another site.</p>${shareTable(r.paths, "Path", "No paths yet.")}</div>
+    <div class="card"><h2>Left for other sites</h2><p class="sub">Links clicked to sites you don't run (domain only; the snippet can't follow visitors onto other people's sites).</p>${shareTable(r.exits, "Destination", "No visitors have left for another site yet.")}</div>
+
+    <details class="card"><summary><b>Following visitors through your whole funnel</b></summary>
+      <ol class="small" style="line-height:1.7">
+        <li><b>Your other domains</b> (e.g. a separate quote or checkout site): install the same snippet there and add the domain under <a href="#/sites/${site.id}/settings">Site settings → Funnel domains</a>. Links and forms between your domains then carry the visitor and their variation along.</li>
+        <li><b>Your CRM or sales team</b>: add <code>&lt;input type="hidden" name="liftlab_vid"&gt;</code> to lead forms. The snippet fills in the visitor's ID so it's stored with the lead.</li>
+        <li><b>Later stages</b> (qualified lead, deal won, contract signed): send them from your CRM or server with an API key (Admin → API keys). Use the event name as a funnel step, or as a custom/revenue goal to measure it as a conversion:
+<pre>curl -X POST ${esc(location.origin)}/api/sites/${site.id}/events \
+  -H "Authorization: Bearer ll_…" -H "Content-Type: application/json" \
+  -d '{"visitor_id": "&lt;liftlab_vid from the lead&gt;", "name": "deal_won", "value": 12000}'</pre></li>
+        <li><b>Other people's sites</b>: only the click that left your site is recorded (the destination's domain and path).</li>
+      </ol>
+      <p class="small">Raw data: <a href="/api/experiments/${exp.id}/export/journeys?format=csv">journeys CSV</a> · <a href="/api/experiments/${exp.id}/export/journeys?format=ndjson">NDJSON</a> (every step after each visitor qualified).</p>
+    </details>`;
+
+  const box = $("#funnel-steps");
+  const bindRows = () => {
+    $$("[data-rm]", box).forEach((b) => (b.onclick = () => { b.closest(".funnel-step").remove(); if (!box.children.length) box.insertAdjacentHTML("beforeend", stepRow()); bindRows(); }));
+    $$('select[data-k="type"]', box).forEach((s) => (s.onchange = () => {
+      const row = s.closest(".funnel-step");
+      const cur = { name: $('[data-k="name"]', row).value, type: s.value, value: s.value === "goal" ? (exp.goals[0] || {}).id || "" : "" };
+      row.outerHTML = stepRow(cur); bindRows();
+    }));
+  };
+  bindRows();
+  $("#add-step").onclick = () => { box.insertAdjacentHTML("beforeend", stepRow()); bindRows(); };
+  $("#funnel-form").onsubmit = (e) => {
+    e.preventDefault();
+    const steps = $$(".funnel-step", box).map((row) => ({ name: $('[data-k="name"]', row).value, type: $('[data-k="type"]', row).value, value: $('[data-k="value"]', row).value }))
+      .filter((s) => String(s.value).trim());
+    guarded(e.submitter, async () => {
+      await PATCH(`/api/experiments/${exp.id}`, { settings: { funnel: steps, journey_window_days: Number($("#jw").value) || 7 } });
+      toast("Funnel saved");
+      route();
     });
   };
 }

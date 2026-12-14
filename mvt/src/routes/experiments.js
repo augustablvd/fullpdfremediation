@@ -5,6 +5,7 @@ import { experimentDict, goalDict, loadExperiment, loadGoal, loadSite, loadVaria
 import { audit, auth, requireRole } from "../security.js";
 import { invalidate, makePreviewToken } from "../snippet.js";
 import { CHANGE_ACTIONS } from "../ai.js";
+import { cleanFunnel } from "../journey.js";
 
 const router = Router();
 
@@ -123,7 +124,14 @@ router.patch("/experiments/:id", requireRole("editor"), async (req, res) => {
   if ("activation" in data && !["immediate", "manual", "spa"].includes(data.activation)) {
     throw bad("activation must be immediate, manual or spa");
   }
-  if ("settings" in data) data.settings = { ...(exp.settings || {}), ...data.settings };
+  if ("settings" in data) {
+    data.settings = { ...(exp.settings || {}), ...data.settings };
+    if ("funnel" in data.settings) data.settings.funnel = cleanFunnel(data.settings.funnel);
+    if ("journey_window_days" in data.settings) {
+      const d = Number(data.settings.journey_window_days);
+      data.settings.journey_window_days = Number.isFinite(d) && d > 0 ? Math.min(Math.round(d), 90) : null;
+    }
+  }
   await db.transaction(async (trx) => {
     if (data.primary_goal_id !== undefined && data.primary_goal_id !== null) {
       if (!exp.goals.some((g) => g.id === data.primary_goal_id)) throw bad("Goal does not belong to this experiment");

@@ -30,7 +30,7 @@ function gauss(mu, sigma) {
 }
 const hex16 = () => Math.floor(rand() * 2 ** 32).toString(16).padStart(8, "0") + Math.floor(rand() * 2 ** 32).toString(16).padStart(8, "0");
 
-async function simulate(trx, exp, rates, { days = 16, perDay = 900 } = {}) {
+async function simulate(trx, exp, rates, { days = 16, perDay = 900, journey = null } = {}) {
   const weights = exp.variations.map((v) => v.weight);
   const start = Date.now() - days * 86400000;
   await update("experiments", exp.id, { started_at: new Date(start).toISOString() }, trx);
@@ -57,9 +57,11 @@ async function simulate(trx, exp, rates, { days = 16, perDay = 900 } = {}) {
         site_id: exp.site_id, ts, type: "exposure", visitor_id: vid, experiment_id: exp.id, variation_id: v.id,
         device, browser, url: "https://acme.example/", props: {},
       }));
+      const converted = new Set();
       exp.goals.forEach((g, gi) => {
         const base = rates[gi][idx] * (device === "mobile" ? 0.85 : 1);
         if (rand() < base) {
+          converted.add(gi);
           const revenue = g.type === "revenue" ? Math.round(uniform(40, 160) * 100) / 100 : 0;
           conversions.push(toRow("conversions", {
             experiment_id: exp.id, variation_id: v.id, goal_id: g.id, visitor_id: vid,
@@ -73,11 +75,52 @@ async function simulate(trx, exp, rates, { days = 16, perDay = 900 } = {}) {
           }
         }
       });
+      if (journey) {
+        const sid = hex16();
+        for (const e of journey({ idx, converted, tsMs, expId: exp.id, varId: v.id })) {
+          events.push(toRow("events", {
+            site_id: exp.site_id, type: e.type, visitor_id: vid, session_id: sid, device, browser, country: "US",
+            ts: new Date(e.tsMs).toISOString(), url: e.url || "", selector: e.selector || "", element_text: e.text || "",
+            value: e.value ?? null, props: { exps: { [exp.id]: v.id }, ...(e.props || {}) },
+          }));
+        }
+      }
     }
   }
   await trx.batchInsert("assignments", assignments, 500);
   await trx.batchInsert("conversions", conversions, 500);
   await trx.batchInsert("events", events, 400);
+}
+
+/**
+ * What a homepage visitor did after seeing the hero test: the quote funnel on a separate
+ * quote domain, other pages, or leaving for another site. Goal indexes: 0 = clicked get a
+ * quote, 1 = clicked insurance & more, 3 = deal won (reported by the CRM).
+ */
+function homepageJourney({ idx, converted, tsMs }) {
+  const out = [];
+  let t = tsMs;
+  const step = (e) => { t += randint(8, 120) * 1000; out.push({ ...e, tsMs: t }); };
+  const page = (url, title) => step({ type: "pageview", url, props: { title } });
+  const won = converted.has(3);
+  if (converted.has(0) || won) {
+    page("https://quote.acme.example/quote", "Get a quote");
+    if (won || rand() < [0.42, 0.43, 0.5][idx]) {
+      step({ type: "custom", url: "https://quote.acme.example/quote", selector: "quote_submitted" });
+      page("https://quote.acme.example/quote/thanks", "Your quote");
+      if (won) step({ type: "custom", selector: "deal_won", value: 1044, props: { source: "server" } });
+    } else if (rand() < 0.15) {
+      step({ type: "exit", selector: "https://www.example.org/roadside", text: "Roadside partner" });
+    }
+  } else if (converted.has(1)) {
+    page("https://acme.example/pricing", "Coverage plans");
+    if (rand() < 0.3) page("https://quote.acme.example/quote", "Get a quote");
+  } else {
+    const r = rand();
+    if (r < 0.2) page(pick(["https://acme.example/claims", "https://acme.example/find-an-agent", "https://acme.example/pricing"]), "Y'Allstate");
+    else if (r < 0.27) step({ type: "exit", selector: pick(["https://www.example.com/", "https://www.example.org/roadside"]), text: "Footer link" });
+  }
+  return out;
 }
 
 export async function seed(siteKey = DEMO_KEY) {
@@ -90,7 +133,9 @@ export async function seed(siteKey = DEMO_KEY) {
   await db.transaction(async (trx) => {
     // No domain lock, so the demo also works through a tunnel or on a temporary host.
     const siteId = await insert("sites", {
-      name: "Y'Allstate (demo)", site_key: siteKey, domains: [], active: true, settings: { clickTracking: true }, created_at: now,
+      name: "Y'Allstate (demo)", site_key: siteKey, domains: [], active: true, created_at: now,
+      // The demo's quote funnel is served from the "other" host, so visitors are handed across.
+      settings: { clickTracking: true, linkedDomains: ["localhost", "127.0.0.1"] },
     }, trx);
     const base = { site_id: siteId, status: "running", created_at: now, updated_at: now, audience: {}, factors: [] };
 
@@ -100,7 +145,15 @@ export async function seed(siteKey = DEMO_KEY) {
       hypothesis: "Because session recordings show visitors skim past a generic headline, a concrete savings-led " +
         "headline and a bolder CTA will increase quote starts.",
       url_rules: [{ type: "contains", value: "/demo/", include: true }, { type: "contains", value: "pricing", include: false }],
-      settings: { stats_engine: "sequential", mde: 0.1 },
+      settings: {
+        stats_engine: "sequential", mde: 0.1,
+        // Sales funnel that continues on the quote site and in the CRM (see the Journey tab).
+        funnel: [
+          { name: "Quote form", type: "url", value: "/quote" },
+          { name: "Quote submitted", type: "event", value: "quote_submitted" },
+          { name: "Deal won", type: "event", value: "deal_won" },
+        ],
+      },
     }, trx);
     const hero = "YAllstateHero-7b2e9d41"; // the hero's data-compid on demo/index.html
     const headline = { selector: "#headline", action: "text", name: "", value: "see how much you could save in 5 minutes" };
@@ -114,8 +167,10 @@ export async function seed(siteKey = DEMO_KEY) {
     const g1 = await insert("goals", { experiment_id: abId, name: "Clicked get a quote", type: "click", selector: "#signup", is_primary: true, url_rules: [] }, trx);
     await insert("goals", { experiment_id: abId, name: "Clicked insurance & more", type: "click", selector: "nav a.pricing", url_rules: [] }, trx);
     await insert("goals", { experiment_id: abId, name: "Purchase revenue", type: "revenue", event_name: "purchase", url_rules: [] }, trx);
+    await insert("goals", { experiment_id: abId, name: "Deal won (from CRM)", type: "custom", event_name: "deal_won", url_rules: [] }, trx);
     await update("experiments", abId, { primary_goal_id: g1 }, trx);
-    await simulate(trx, await loadExperiment(abId, trx), [[0.08, 0.088, 0.101], [0.05, 0.048, 0.047], [0.02, 0.021, 0.024]]);
+    await simulate(trx, await loadExperiment(abId, trx),
+      [[0.08, 0.088, 0.101], [0.05, 0.048, 0.047], [0.02, 0.021, 0.024], [0.011, 0.012, 0.016]], { journey: homepageJourney });
 
     // 2) Multivariate test
     const mvtId = await insert("experiments", {
