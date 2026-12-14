@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About you — Y'Allstate (demo client site)</title>
+  <script>
+    (function () {
+      var p = new URLSearchParams(location.search);
+      var key = p.get("key") || "demo", host = p.get("liftlab") || location.origin;
+      document.write('<script src="' + host + '/s/' + encodeURIComponent(key) + '.js"><\/script>');
+    })();
+  </script>
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <div class="utility">
+    <div class="wrap">
+      <a href="index.html" class="explore">Explore Y'Allstate <span class="chev">▾</span></a>
+      <div class="utility-right"><a href="#">Chicago, IL 60601</a><a href="#">Español</a><a href="#login">Log in</a></div>
+    </div>
+  </div>
+  <header class="masthead" data-compid="YAllstateHeader-1f3c">
+    <div class="wrap">
+      <a href="index.html" class="brand"><span class="logo">Y'Allstate</span><span class="tagline">an acme company</span></a>
+      <nav>
+        <a href="quote.html" data-funnel="quote.html" class="pill">get a quote <span class="chev">▾</span></a>
+        <a href="pricing.html">Insurance &amp; more <span class="chev">▾</span></a>
+        <a href="#">Claims <span class="chev">▾</span></a>
+        <a href="#">Find an agent</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero page-hero wrap" data-compid="YAllstateQuote-quote-driver">
+      <div>
+        <p class="funnel-note">Quote site · a different domain from the homepage</p>
+        <ol class="quote-steps" aria-label="Quote progress"><li class="done">Vehicle</li><li class="current" aria-current="step">About you</li><li class="">Coverage</li><li class="">Your price</li></ol>
+        <h1>a little about you</h1>
+        <p>Step 2 of 4 · this helps us find your discounts.</p>
+      </div>
+    </section>
+    <section class="quote-form wrap">
+      <form action="quote-coverage.html" method="get" onsubmit="liftlab.push(['track','quote_driver_done'])">
+        <label>Years licensed <select name="licensed" required><option value="">Choose…</option><option>Under 3</option><option>3–10</option><option>Over 10</option></select></label>
+        <label>Accidents in the last 5 years <select name="accidents" required><option value="0">None</option><option value="1">1</option><option value="2">2 or more</option></select></label>
+        <!-- Lead forms carry the LiftLab visitor ID to your CRM; the snippet fills it in. -->
+        <input type="hidden" name="liftlab_vid">
+        <button class="cta" type="submit">next: coverage</button>
+      </form>
+    </section>
+  </main>
+
+  <footer><div class="wrap"><p>Y'Allstate is a fictional company used to demonstrate LiftLab, not a real insurer. Prices are made up. An Acme company.</p></div></footer>
+</body>
+</html>

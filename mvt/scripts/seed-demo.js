@@ -59,10 +59,12 @@ async function simulate(trx, exp, rates, { days = 16, perDay = 900, journey = nu
       }));
       const converted = new Set();
       exp.goals.forEach((g, gi) => {
-        const base = rates[gi][idx] * (device === "mobile" ? 0.85 : 1);
-        if (rand() < base) {
+        // A rate entry of { sameAs: k } converts exactly when goal k did (e.g. a purchase and its revenue).
+        const linked = rates[gi] && rates[gi].sameAs !== undefined;
+        const base = linked ? 0 : rates[gi][idx] * (device === "mobile" ? 0.85 : 1);
+        if (linked ? converted.has(rates[gi].sameAs) : rand() < base) {
           converted.add(gi);
-          const revenue = g.type === "revenue" ? Math.round(uniform(40, 160) * 100) / 100 : 0;
+          const revenue = g.type === "revenue" ? pick([64, 87, 87, 87, 129]) * 12 : 0;
           conversions.push(toRow("conversions", {
             experiment_id: exp.id, variation_id: v.id, goal_id: g.id, visitor_id: vid,
             first_at: new Date(tsMs + randint(1, 60) * 60000).toISOString(), count: 1, revenue,
@@ -93,28 +95,49 @@ async function simulate(trx, exp, rates, { days = 16, perDay = 900, journey = nu
 }
 
 /**
- * What a homepage visitor did after seeing the hero test: the quote funnel on a separate
- * quote domain, other pages, or leaving for another site. Goal indexes: 0 = clicked get a
- * quote, 1 = clicked insurance & more, 3 = deal won (reported by the CRM).
+ * What a homepage visitor did after seeing the hero test: the four-step quote funnel on a
+ * separate quote domain (vehicle -> about you -> coverage -> price -> purchase), other pages,
+ * or leaving for another site. Goal indexes: 0 = clicked get a quote, 1 = clicked insurance &
+ * more, 2/3 = policy purchased (revenue / count).
  */
+const QUOTE = "https://quote.acme.example/";
+// Chance of moving on from each quote step, by variation (control, B, C). C's clearer
+// "see my price" promise keeps more people going, mostly at the "about you" step.
+const QUOTE_PROGRESS = [
+  [0.71, 0.72, 0.75], // vehicle -> about you
+  [0.58, 0.6, 0.66], // about you -> coverage
+  [0.84, 0.85, 0.86], // coverage -> price
+];
 function homepageJourney({ idx, converted, tsMs }) {
   const out = [];
   let t = tsMs;
-  const step = (e) => { t += randint(8, 120) * 1000; out.push({ ...e, tsMs: t }); };
+  const step = (e) => { t += randint(15, 150) * 1000; out.push({ ...e, tsMs: t }); };
   const page = (url, title) => step({ type: "pageview", url, props: { title } });
-  const won = converted.has(3);
-  if (converted.has(0) || won) {
-    page("https://quote.acme.example/quote", "Get a quote");
-    if (won || rand() < [0.42, 0.43, 0.5][idx]) {
-      step({ type: "custom", url: "https://quote.acme.example/quote", selector: "quote_submitted" });
-      page("https://quote.acme.example/quote/thanks", "Your quote");
-      if (won) step({ type: "custom", selector: "deal_won", value: 1044, props: { source: "server" } });
-    } else if (rand() < 0.15) {
-      step({ type: "exit", selector: "https://www.example.org/roadside", text: "Roadside partner" });
+  const ev = (name, value = null) => step({ type: "custom", url: "", selector: name, value });
+  const purchased = converted.has(2);
+  const quoteFunnel = () => {
+    page(QUOTE + "quote.html", "Get a quote");
+    const stages = [["quote_vehicle_done", "quote-driver.html", "About you"], ["quote_driver_done", "quote-coverage.html", "Choose coverage"],
+      ["coverage_selected", "quote-price.html", "Your price"]];
+    for (let s = 0; s < stages.length; s++) {
+      if (!purchased && rand() >= QUOTE_PROGRESS[s][idx]) {
+        if (rand() < 0.12) step({ type: "exit", selector: "https://www.example.org/roadside", text: "Roadside partner" });
+        return;
+      }
+      ev(stages[s][0]);
+      page(QUOTE + stages[s][1], stages[s][2]);
     }
-  } else if (converted.has(1)) {
+    ev("quote_priced");
+    if (purchased) {
+      ev("policy_purchased", pick([64, 87, 87, 87, 129]) * 12);
+      page(QUOTE + "quote-thanks.html", "You're covered");
+    }
+  };
+  if (converted.has(0) || (purchased && rand() < 0.8)) {
+    quoteFunnel();
+  } else if (converted.has(1) || purchased) {
     page("https://acme.example/pricing", "Coverage plans");
-    if (rand() < 0.3) page("https://quote.acme.example/quote", "Get a quote");
+    if (purchased || rand() < 0.3) quoteFunnel();
   } else {
     const r = rand();
     if (r < 0.2) page(pick(["https://acme.example/claims", "https://acme.example/find-an-agent", "https://acme.example/pricing"]), "Y'Allstate");
@@ -149,9 +172,11 @@ export async function seed(siteKey = DEMO_KEY) {
         stats_engine: "sequential", mde: 0.1,
         // Sales funnel that continues on the quote site and in the CRM (see the Journey tab).
         funnel: [
-          { name: "Quote form", type: "url", value: "/quote" },
-          { name: "Quote submitted", type: "event", value: "quote_submitted" },
-          { name: "Deal won", type: "event", value: "deal_won" },
+          { name: "Started a quote", type: "url", value: "quote.html" },
+          { name: "About you", type: "url", value: "quote-driver" },
+          { name: "Chose coverage", type: "url", value: "quote-coverage" },
+          { name: "Saw their price", type: "url", value: "quote-price" },
+          { name: "Bought a policy", type: "event", value: "policy_purchased" },
         ],
       },
     }, trx);
@@ -166,11 +191,11 @@ export async function seed(siteKey = DEMO_KEY) {
     ]) await insert("variations", { ...v, experiment_id: abId, factor_levels: [] }, trx);
     const g1 = await insert("goals", { experiment_id: abId, name: "Clicked get a quote", type: "click", selector: "#signup", is_primary: true, url_rules: [] }, trx);
     await insert("goals", { experiment_id: abId, name: "Clicked insurance & more", type: "click", selector: "nav a.pricing", url_rules: [] }, trx);
-    await insert("goals", { experiment_id: abId, name: "Purchase revenue", type: "revenue", event_name: "purchase", url_rules: [] }, trx);
-    await insert("goals", { experiment_id: abId, name: "Deal won (from CRM)", type: "custom", event_name: "deal_won", url_rules: [] }, trx);
+    await insert("goals", { experiment_id: abId, name: "Policy revenue", type: "revenue", event_name: "policy_purchased", url_rules: [] }, trx);
+    await insert("goals", { experiment_id: abId, name: "Bought a policy", type: "custom", event_name: "policy_purchased", url_rules: [] }, trx);
     await update("experiments", abId, { primary_goal_id: g1 }, trx);
     await simulate(trx, await loadExperiment(abId, trx),
-      [[0.08, 0.088, 0.101], [0.05, 0.048, 0.047], [0.02, 0.021, 0.024], [0.011, 0.012, 0.016]], { journey: homepageJourney });
+      [[0.08, 0.088, 0.101], [0.05, 0.048, 0.047], [0.0105, 0.0118, 0.0162], { sameAs: 2 }], { journey: homepageJourney });
 
     // 2) Multivariate test
     const mvtId = await insert("experiments", {

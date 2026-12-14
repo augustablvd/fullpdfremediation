@@ -431,6 +431,10 @@ test("journeys: next steps, funnel across domains, exits, CRM events and export"
   assert.equal(cell(dealWon, b.id).reached, 1);
   assert.equal(cell(dealWon, control.id).reached, 0);
   assert.ok("p_value" in cell(submitted, b.id));
+  // Step to step: everyone who reached the quote form submitted, in both arms -> no step lift.
+  assert.equal(cell(submitted, b.id).step_rate, 1);
+  assert.equal(cell(submitted, b.id).step_lift, 0);
+  assert.ok(Array.isArray(cell(submitted, b.id).step_lift_ci) && "step_significant" in cell(submitted, b.id));
 
   // Raw exit rows keep no query string; the journeys export lists steps after exposure only.
   const exitRow = await (await import("../src/db.js")).db("events").where({ type: "exit" }).first();

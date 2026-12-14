@@ -1077,6 +1077,128 @@ async function expSettings(exp, el) {
 }
 
 // ---------------------------------------------------------------- journey --
+const SERIES = ["var(--series-1)", "var(--series-2)", "var(--series-3)"];
+
+/** Points for one variant across the funnel, in the chosen mode ("cum" = from qualifying, "step" = from previous step). */
+function liftSeries(r, v, mode, control) {
+  return r.funnel.map((st, k) => {
+    const c = st.variations.find((x) => x.variation_id === v.id) || {};
+    const ctl = st.variations.find((x) => x.variation_id === control.id) || {};
+    const step = mode === "step";
+    return {
+      k, step: st.name, lift: step ? c.step_lift : c.lift, ci: (step ? c.step_lift_ci : c.lift_ci) || [null, null],
+      sig: !!(step ? c.step_significant : c.significant), p: step ? c.step_p_adjusted : c.p_adjusted,
+      rate: step ? c.step_rate : c.rate, ctlRate: step ? ctl.step_rate : ctl.rate, reached: c.reached, ctlReached: ctl.reached,
+    };
+  });
+}
+
+function niceTicks(lo, hi, n = 5) {
+  const span = hi - lo || 1;
+  const raw = span / n, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => span / s <= n) || 10 * mag;
+  const out = [];
+  for (let t = Math.ceil(lo / step) * step; t <= hi + 1e-9; t += step) out.push(+t.toFixed(10));
+  return out;
+}
+
+/** SVG lift-by-step chart. series: [{ name, color, points }]; all panels of a small-multiple share yDomain. */
+function liftSvg(series, steps, yDomain, { height = 300, directLabels = true, compact = false } = {}) {
+  const W = compact ? 460 : 800, H = height;
+  const m = { l: 52, r: directLabels ? 170 : 16, t: 14, b: compact ? 40 : 48 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const [y0, y1] = yDomain;
+  const y = (v) => m.t + ih - ((v - y0) / (y1 - y0)) * ih;
+  const band = iw / Math.max(1, steps.length);
+  const dodge = series.length > 1 ? Math.min(14, band / (series.length + 2)) : 0;
+  const x = (k, si) => m.l + band * (k + 0.5) + (si - (series.length - 1) / 2) * dodge;
+  const clamp = (v) => Math.max(y0, Math.min(y1, v));
+  const ticks = niceTicks(y0, y1, compact ? 4 : 5);
+  const wrap = (s, max) => {
+    const words = String(s).split(/\s+/); const lines = [""];
+    for (const w of words) { if ((lines[lines.length - 1] + " " + w).trim().length > max && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = (lines[lines.length - 1] + " " + w).trim(); }
+    return lines.slice(0, 2);
+  };
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Lift versus control at each funnel step">`;
+  svg += `<g class="grid">${ticks.map((t) => `<line x1="${m.l}" x2="${m.l + iw}" y1="${y(t)}" y2="${y(t)}"/>`).join("")}</g>`;
+  svg += `<g class="axis">${ticks.map((t) => `<text x="${m.l - 8}" y="${y(t) + 4}" text-anchor="end">${t > 0 ? "+" : ""}${Math.round(t * 100)}%</text>`).join("")}</g>`;
+  svg += `<line class="zero" x1="${m.l}" x2="${m.l + iw}" y1="${y(0)}" y2="${y(0)}"/>`;
+  svg += `<text class="zero-label" x="${m.l + iw + 6}" y="${y(0) + 4}">${directLabels ? "Control" : ""}</text>`;
+  const maxChars = Math.max(8, Math.floor(band / 6.5));
+  svg += steps.map((s, k) => wrap(`${k + 1}. ${s}`, maxChars).map((line, li) =>
+    `<text class="xlab" x="${m.l + band * (k + 0.5)}" y="${m.t + ih + 16 + li * 13}" text-anchor="middle">${esc(line)}</text>`).join("")).join("");
+  series.forEach((s, si) => {
+    const pts = s.points.filter((p) => p.lift != null);
+    if (pts.length > 1) svg += `<polyline fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" points="${pts.map((p) => `${x(p.k, si)},${y(clamp(p.lift))}`).join(" ")}"/>`;
+    pts.forEach((p) => {
+      if (p.ci[0] != null && p.ci[1] != null) {
+        const a = y(clamp(p.ci[0])), b = y(clamp(p.ci[1])), cx = x(p.k, si);
+        svg += `<line x1="${cx}" x2="${cx}" y1="${a}" y2="${b}" stroke="${s.color}" stroke-width="2" stroke-linecap="round" opacity=".55"/>`;
+      }
+    });
+  });
+  // Markers on top of every series' lines (2px surface ring), with an oversized hover/focus target each.
+  series.forEach((s, si) => s.points.filter((p) => p.lift != null).forEach((p) => {
+    const cx = x(p.k, si), cy = y(clamp(p.lift));
+    const tip = [`<b>${esc(s.name)} · ${esc(p.step)}</b>`, `Lift vs control: <b style="display:inline">${signedPct(p.lift)}</b>`,
+      p.ci[0] != null ? `Interval: ${signedPct(p.ci[0])} to ${signedPct(p.ci[1])}` : "Interval: not enough data",
+      `Rate: ${pct(p.rate, 1)} vs control ${pct(p.ctlRate, 1)}`, `Reached: ${num(p.reached)} vs control ${num(p.ctlReached)}`,
+      p.p != null ? `p = ${p.p < 0.001 ? "<0.001" : p.p.toFixed(3)}${p.sig ? " · significant" : " · not significant"}` : ""].filter(Boolean).join("<br>");
+    svg += p.sig
+      ? `<circle class="pt" cx="${cx}" cy="${cy}" r="5.5" style="fill:${s.color}"/>`
+      : `<circle class="pt hollow" cx="${cx}" cy="${cy}" r="7" style="fill:var(--panel);stroke:var(--panel);stroke-width:2"/><circle cx="${cx}" cy="${cy}" r="4.75" style="fill:var(--panel);stroke:${s.color};stroke-width:2.5"/>`;
+    svg += `<circle class="hit" cx="${cx}" cy="${cy}" r="13" tabindex="0" data-tip="${esc(tip)}" aria-label="${esc(`${s.name}, ${p.step}: ${signedPct(p.lift)} versus control${p.sig ? ", significant" : ""}`)}"/>`;
+    svg += `<circle class="ring" cx="${cx}" cy="${cy}" r="9"/>`;
+  }));
+  if (directLabels) {
+    // Name each series at its last point; nudge labels apart so they never overlap.
+    const ends = series.map((s, si) => {
+      const last = [...s.points].reverse().find((p) => p.lift != null);
+      return last ? { s, y: y(clamp(last.lift)), x: x(last.k, si) } : null;
+    }).filter(Boolean).sort((a, b) => a.y - b.y);
+    for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 15) ends[i].y = ends[i - 1].y + 15;
+    const lx = m.l + iw + 12;
+    svg += ends.map((e) => `<line x1="${e.x + 8}" x2="${lx - 3}" y1="${y(clamp(e.s.points.filter((p) => p.lift != null).slice(-1)[0].lift))}" y2="${e.y}" stroke="${e.s.color}" stroke-width="1.5" opacity=".6"/>
+      <text class="dlabel" x="${lx}" y="${e.y + 4}">${esc(e.s.name.length > 22 ? e.s.name.slice(0, 21) + "…" : e.s.name)}</text>`).join("");
+  }
+  return svg + "</svg>";
+}
+
+function renderLiftViz(box, r, exp, mode) {
+  const control = exp.variations.find((v) => v.is_control) || exp.variations[0];
+  const variants = exp.variations.filter((v) => v.id !== control.id);
+  const steps = r.funnel.map((s) => s.name);
+  const all = variants.map((v, i) => ({ name: v.name, color: SERIES[i % 3], points: liftSeries(r, v, mode, control) }));
+  const vals = all.flatMap((s) => s.points.flatMap((p) => [p.lift, p.ci[0], p.ci[1]])).filter((v) => v != null && isFinite(v));
+  let lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
+  lo = Math.max(lo, -1); hi = Math.min(hi, 3); // keep extreme intervals from flattening everything else
+  const pad = (hi - lo) * 0.1 || 0.1;
+  const domain = [lo - pad, hi + pad];
+  const legend = `<div class="liftviz-legend">${variants.length <= 3 ? all.map((s) => `<span><span class="sw" style="background:${s.color}"></span>${esc(s.name)}</span>`).join("") : ""}
+    <span><span class="dot fill"></span>significant</span><span><span class="dot"></span>not significant</span>
+    <span class="muted">bars = ${pct(r.interval_confidence, 1)} interval${variants.length > 1 && (exp.settings || {}).correction !== "none" ? " (adjusted for comparing several variants)" : ""} · dashed line = control</span></div>`;
+  if (variants.length <= 3) {
+    box.innerHTML = legend + `<div class="liftviz-scroll"><div class="liftviz">${liftSvg(all, steps, domain)}</div></div>`;
+  } else {
+    // More than three variants: one small panel each, same scale, instead of more colours.
+    box.innerHTML = legend + `<div class="liftviz-multi">${all.map((s) => `<div class="liftviz"><h3>${esc(s.name)}</h3>${liftSvg([{ ...s, color: SERIES[0] }], steps, domain, { height: 220, directLabels: false, compact: true })}</div>`).join("")}</div>`;
+  }
+  const tip = document.createElement("div");
+  tip.className = "liftviz-tip"; tip.hidden = true; tip.setAttribute("role", "status");
+  box.style.position = "relative"; box.appendChild(tip);
+  const show = (el) => {
+    tip.innerHTML = el.dataset.tip; tip.hidden = false;
+    const br = box.getBoundingClientRect(), er = el.getBoundingClientRect();
+    let left = er.left - br.left + er.width / 2 + 12, top = er.top - br.top - 10;
+    if (left + 260 > br.width) left = er.left - br.left - 12 - Math.min(260, tip.offsetWidth);
+    tip.style.left = Math.max(0, left) + "px"; tip.style.top = Math.max(0, top) + "px";
+  };
+  $$(".hit", box).forEach((el) => {
+    el.addEventListener("mouseenter", () => show(el)); el.addEventListener("focus", () => show(el));
+    el.addEventListener("mouseleave", () => (tip.hidden = true)); el.addEventListener("blur", () => (tip.hidden = true));
+  });
+}
+
 const STEP_TYPES = [["url", "Page URL contains"], ["event", "Custom event named"], ["goal", "Goal"], ["exit", "Left to site containing"]];
 
 async function expJourney(exp, el, site) {
@@ -1113,11 +1235,19 @@ async function expJourney(exp, el, site) {
     <div class="card">
       <h2>Funnel</h2>
       <p class="sub">Define the steps of your sales funnel in order. A visitor reaches a step only after reaching the ones before it. Steps can be pages on any of your domains, events your site or CRM sends, goals, or leaving for a partner site.</p>
+      ${r.funnel.length && exp.variations.length > 1 ? `<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin:6px 0 2px">
+        <h3 style="margin:0">Lift vs control at each step</h3>
+        <div class="seg-toggle" role="group" aria-label="Lift measured">
+          <button type="button" data-liftmode="cum" aria-pressed="true">From qualifying</button>
+          <button type="button" data-liftmode="step" aria-pressed="false">Step to step</button></div></div>
+        <p class="small muted" id="liftmode-help"></p>
+        <div id="liftviz"></div>` : ""}
       ${r.funnel.length ? `<div class="table-wrap"><table><thead><tr><th>Step</th>${exp.variations.map((v) => `<th class="num">${esc(v.name)}</th>`).join("")}</tr></thead><tbody>
         <tr><td>Qualified for the test</td>${r.summary.map((s) => `<td class="num">${num(s.exposed)}<div class="small muted">100%</div></td>`).join("")}</tr>
         ${r.funnel.map((st, i) => `<tr><td><b>${i + 1}. ${esc(st.name)}</b><div class="small muted">${esc((STEP_TYPES.find(([k]) => k === st.type) || [])[1] || "")} ${esc(st.type === "goal" ? (exp.goals.find((g) => String(g.id) === st.value) || {}).name || st.value : st.value)}</div></td>
           ${st.variations.map((c) => `<td class="num">${pct(c.rate, 1)}${bar(c.rate)}<div class="small muted">${num(c.reached)} · ${pct(c.step_rate, 0)} of previous</div>
-            ${c.lift !== undefined ? `<div class="small ${c.significant ? (c.lift > 0 ? "pos" : "neg") : "muted"}">${signedPct(c.lift)} vs control${c.significant ? " ✓" : ""}${c.p_adjusted != null ? ` · p=${c.p_adjusted < 0.001 ? "<0.001" : c.p_adjusted.toFixed(3)}` : ""}</div>` : ""}</td>`).join("")}</tr>`).join("")}
+            ${c.lift !== undefined ? `<div class="small ${c.significant ? (c.lift > 0 ? "pos" : "neg") : "muted"}">${signedPct(c.lift)} vs control${c.significant ? " ✓" : ""}${c.p_adjusted != null ? ` · p=${c.p_adjusted < 0.001 ? "<0.001" : c.p_adjusted.toFixed(3)}` : ""}</div>
+            <div class="small ${c.step_significant ? (c.step_lift > 0 ? "pos" : "neg") : "muted"}">step to step ${signedPct(c.step_lift)}${c.step_significant ? " ✓" : ""}</div>` : ""}</td>`).join("")}</tr>`).join("")}
       </tbody></table></div>
       <p class="small muted">✓ = significant at ${pct((exp.settings || {}).confidence || 0.95, 0)} confidence (fixed-horizon test${(exp.settings || {}).correction === "none" ? "" : ", Holm-corrected"}). Treat funnel steps that aren't your primary goal as supporting evidence.</p>` : ""}
       <form id="funnel-form">
@@ -1150,6 +1280,21 @@ async function expJourney(exp, el, site) {
       <p class="small">Raw data: <a href="/api/experiments/${exp.id}/export/journeys?format=csv">journeys CSV</a> · <a href="/api/experiments/${exp.id}/export/journeys?format=ndjson">NDJSON</a> (every step after each visitor qualified).</p>
     </details>`;
 
+  const lv = $("#liftviz");
+  if (lv) {
+    const help = { cum: "Share of all qualified visitors who reached each step, compared with control. Shows where a variant's advantage builds up or fades through the journey.",
+      step: "Of the visitors who reached the previous step, how many reached this one, compared with control. Shows which step a variant actually improves." };
+    const setMode = (mode) => {
+      $$("[data-liftmode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.liftmode === mode)));
+      $("#liftmode-help").textContent = help[mode];
+      renderLiftViz(lv, r, exp, mode);
+      try { sessionStorage.setItem("liftmode", mode); } catch { /* storage blocked */ }
+    };
+    $$("[data-liftmode]").forEach((b) => (b.onclick = () => setMode(b.dataset.liftmode)));
+    let saved = "cum";
+    try { saved = sessionStorage.getItem("liftmode") || "cum"; } catch { /* storage blocked */ }
+    setMode(saved === "step" ? "step" : "cum");
+  }
   const box = $("#funnel-steps");
   const bindRows = () => {
     $$("[data-rm]", box).forEach((b) => (b.onclick = () => { b.closest(".funnel-step").remove(); if (!box.children.length) box.insertAdjacentHTML("beforeend", stepRow()); bindRows(); }));

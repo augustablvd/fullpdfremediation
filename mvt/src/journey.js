@@ -162,12 +162,21 @@ export async function journeyReport(exp) {
   };
 
   const alpha = 1 - cfg.confidence;
+  const reachedAt = (vid, k) => (k < 0 ? nOf(vid) : per.get(vid).funnel[k]);
+  const others = exp.variations.filter((v) => v.id !== control.id);
+  const adjust = (ps) => (cfg.correction === "none" ? ps : stats.holmAdjust(ps));
+  // Intervals widened for the number of comparisons (Bonferroni), so "interval crosses 0"
+  // never disagrees with the corrected significance call.
+  const ciConfidence = cfg.correction === "none" || others.length < 2 ? cfg.confidence : 1 - (1 - cfg.confidence) / others.length;
   const funnelOut = funnel.map((step, k) => {
     const cA = per.get(control.id).funnel[k];
     const nA = nOf(control.id);
-    const others = exp.variations.filter((v) => v.id !== control.id);
     const pvals = others.map((v) => stats.twoProportionZTest(cA, nA, per.get(v.id).funnel[k], nOf(v.id))[1]);
-    const adjusted = cfg.correction === "none" ? pvals : stats.holmAdjust(pvals);
+    const adjusted = adjust(pvals);
+    // Step-to-step: of those who reached the previous step, how many reached this one.
+    const sA = reachedAt(control.id, k - 1);
+    const stepP = others.map((v) => stats.twoProportionZTest(cA, sA, per.get(v.id).funnel[k], reachedAt(v.id, k - 1))[1]);
+    const stepAdj = adjust(stepP);
     return {
       ...step,
       variations: exp.variations.map((v) => {
@@ -180,9 +189,15 @@ export async function journeyReport(exp) {
           const i = others.indexOf(v);
           const cRate = nA ? cA / nA : 0;
           out.lift = cRate ? rate / cRate - 1 : null;
+          out.lift_ci = stats.relativeLiftInterval(cA, nA, reached, n, ciConfidence);
           out.p_value = pvals[i];
           out.p_adjusted = adjusted[i];
           out.significant = adjusted[i] < alpha;
+          const cStep = sA ? cA / sA : 0;
+          out.step_lift = cStep && prev ? out.step_rate / cStep - 1 : null;
+          out.step_lift_ci = stats.relativeLiftInterval(cA, sA, reached, prev, ciConfidence);
+          out.step_p_adjusted = stepAdj[i];
+          out.step_significant = stepAdj[i] < alpha;
         }
         return out;
       }),
@@ -195,6 +210,7 @@ export async function journeyReport(exp) {
     main_host: mainHost,
     truncated,
     funnel: funnelOut,
+    interval_confidence: ciConfidence,
     summary: exp.variations.map((v) => {
       const p = per.get(v.id);
       const n = nOf(v.id);

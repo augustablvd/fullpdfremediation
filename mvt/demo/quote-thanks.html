@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Your quote — Y'Allstate (demo client site)</title>
+  <title>You're covered — Y'Allstate (demo client site)</title>
   <script>
     (function () {
       var p = new URLSearchParams(location.search);
@@ -33,31 +33,23 @@
   </header>
 
   <main>
-    <section class="hero page-hero wrap" data-compid="YAllstateQuoteDone-2b85">
+    <section class="hero page-hero wrap" data-compid="YAllstateQuote-quote-thanks">
       <div>
-        <p class="funnel-note">Quote site · step 2 of 2</p>
-        <h1>your estimate: $87 / month</h1>
-        <p>An agent will be in touch. (Demo price, not a real quote.)</p>
+        <p class="funnel-note">Quote site · a different domain from the homepage</p>
+        
+        <h1>you’re covered!</h1>
+        <p>Your policy starts today. (Demo: nothing was really bought.)</p>
       </div>
     </section>
     <section class="quote-form wrap">
-      <p class="demo-crm">Demo: your CRM received this lead with LiftLab visitor ID <code id="vid">…</code>.
-        When the sale closes, your CRM or server reports it to LiftLab (see the experiment's Journey tab).</p>
-      <button class="cta" type="button" id="won">Simulate the sale closing</button>
-      <p id="won-msg" class="demo-crm" hidden>Recorded <code>deal_won</code> for this visitor.</p>
+      <p class="demo-crm">Your CRM received this lead with LiftLab visitor ID <code id="vid">…</code>, so the sales team's later stages can be reported back to LiftLab too (see the experiment's Journey tab).</p>
+      <p><a class="cta" href="index.html">back to the homepage</a></p>
     </section>
   </main>
 
-  <footer><div class="wrap"><p>Y'Allstate is a fictional company used to demonstrate LiftLab, not a real insurer. An Acme company.</p></div></footer>
+  <footer><div class="wrap"><p>Y'Allstate is a fictional company used to demonstrate LiftLab, not a real insurer. Prices are made up. An Acme company.</p></div></footer>
   <script>
-    // In production the CRM would POST deal_won to /api/sites/:id/events with an API key.
-    // Here the browser sends it so the demo needs no setup.
-    var q = new URLSearchParams(location.search);
-    document.getElementById("vid").textContent = q.get("liftlab_vid") || (window.liftlab && liftlab.visitorId && liftlab.visitorId()) || "(not set)";
-    document.getElementById("won").onclick = function () {
-      window.liftlab && liftlab.push(["track", "deal_won", { revenue: 1044 }]);
-      document.getElementById("won-msg").hidden = false;
-    };
+    document.getElementById("vid").textContent = (window.liftlab && liftlab.visitorId && liftlab.visitorId()) || "(not set)";
   </script>
 </body>
 </html>

@@ -95,7 +95,7 @@ The experiment-wide CSS/JS box is never scoped.
 
 ### Journeys and sales funnels
 
-The **Journey** tab shows what each variation's visitors did *after* they qualified: the next page, the top three-step paths, the domains they reached, and the other sites they left for. Define your funnel steps there (a page URL, a custom event, a goal, or leaving for a partner site) and each step gets a rate, lift and significance per variation.
+The **Journey** tab shows what each variation's visitors did *after* they qualified: the next page, the top three-step paths, the domains they reached, and the other sites they left for. Define your funnel steps there (a page URL, a custom event, a goal, or leaving for a partner site) and each step gets a rate, lift and significance per variation. The **lift by step** chart plots each variant against control across the whole journey, with intervals, in two views: *from qualifying* (where an advantage builds up or fades) and *step to step* (which step a variant actually improves). Intervals are widened for multiple variants, so a significant point never has an interval that crosses zero. Email addresses in tracked URLs (e.g. from GET forms) are redacted before storage.
 
 To follow visitors through the whole funnel:
 
@@ -110,7 +110,7 @@ To follow visitors through the whole funnel:
    The event is used as a funnel step. If a running experiment has a custom goal with that event name, or a revenue goal, it also counts as a conversion.
 4. **Other people's sites**: the snippet records the click that left your site (domain and path, no query string), but it can't see what happens on their site.
 
-Raw data: **Export → journeys** (CSV/NDJSON) lists every step after each visitor qualified. The demo homepage's quote links go to the same server on `127.0.0.1`, a different site as far as the browser is concerned, so you can watch the hand-off work.
+Raw data: **Export → journeys** (CSV/NDJSON) lists every step after each visitor qualified. The demo homepage's **get a quote** button opens a four-step quote funnel (vehicle → about you → coverage → price → buy) on `127.0.0.1`, a different site from `localhost` as far as the browser is concerned, so you can watch the hand-off work. The seeded data covers the same funnel.
 
 ### Tracking API (on the client site)
 

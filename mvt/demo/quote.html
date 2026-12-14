@@ -33,25 +33,24 @@
   </header>
 
   <main>
-    <section class="hero page-hero wrap" data-compid="YAllstateQuoteHero-41d0">
+    <section class="hero page-hero wrap" data-compid="YAllstateQuote-quote">
       <div>
-        <p class="funnel-note">Quote site · this page is on a different domain from the homepage</p>
+        <p class="funnel-note">Quote site · a different domain from the homepage</p>
+        <ol class="quote-steps" aria-label="Quote progress"><li class="current" aria-current="step">Vehicle</li><li class="">About you</li><li class="">Coverage</li><li class="">Your price</li></ol>
         <h1>let’s get your quote</h1>
-        <p>Step 1 of 2 · tell us about your car.</p>
+        <p>Step 1 of 4 · tell us about your car.</p>
       </div>
     </section>
-    <section class="quote-form wrap" data-compid="YAllstateQuoteForm-9c27">
-      <form action="quote-thanks.html" method="get" onsubmit="liftlab.push(['track','quote_submitted'])">
+    <section class="quote-form wrap">
+      <form action="quote-driver.html" method="get" onsubmit="liftlab.push(['track','quote_vehicle_done'])">
         <label>ZIP code <input name="zip" inputmode="numeric" pattern="[0-9]{5}" placeholder="60601" required></label>
-        <label>Vehicle year <input name="year" inputmode="numeric" placeholder="2021" required></label>
-        <label>Email <input name="email" type="email" placeholder="you@example.com"></label>
-        <!-- Lead forms carry the LiftLab visitor ID to your CRM; the snippet fills it in. -->
-        <input type="hidden" name="liftlab_vid">
-        <button class="cta" type="submit">see my price</button>
+        <label>Vehicle year <input name="year" inputmode="numeric" pattern="(19|20)[0-9]{2}" placeholder="2021" required></label>
+        <label>Make <select name="make" required><option value="">Choose…</option><option>Ford</option><option>Honda</option><option>Toyota</option><option>Chevrolet</option><option>Other</option></select></label>
+        <button class="cta" type="submit">next: about you</button>
       </form>
     </section>
   </main>
 
-  <footer><div class="wrap"><p>Y'Allstate is a fictional company used to demonstrate LiftLab, not a real insurer. An Acme company.</p></div></footer>
+  <footer><div class="wrap"><p>Y'Allstate is a fictional company used to demonstrate LiftLab, not a real insurer. Prices are made up. An Acme company.</p></div></footer>
 </body>
 </html>

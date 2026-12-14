@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your price — Y'Allstate (demo client site)</title>
+  <script>
+    (function () {
+      var p = new URLSearchParams(location.search);
+      var key = p.get("key") || "demo", host = p.get("liftlab") || location.origin;
+      document.write('<script src="' + host + '/s/' + encodeURIComponent(key) + '.js"><\/script>');
+    })();
+  </script>
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <div class="utility">
+    <div class="wrap">
+      <a href="index.html" class="explore">Explore Y'Allstate <span class="chev">▾</span></a>
+      <div class="utility-right"><a href="#">Chicago, IL 60601</a><a href="#">Español</a><a href="#login">Log in</a></div>
+    </div>
+  </div>
+  <header class="masthead" data-compid="YAllstateHeader-1f3c">
+    <div class="wrap">
+      <a href="index.html" class="brand"><span class="logo">Y'Allstate</span><span class="tagline">an acme company</span></a>
+      <nav>
+        <a href="quote.html" data-funnel="quote.html" class="pill">get a quote <span class="chev">▾</span></a>
+        <a href="pricing.html">Insurance &amp; more <span class="chev">▾</span></a>
+        <a href="#">Claims <span class="chev">▾</span></a>
+        <a href="#">Find an agent</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero page-hero wrap" data-compid="YAllstateQuote-quote-price">
+      <div>
+        <p class="funnel-note">Quote site · a different domain from the homepage</p>
+        <ol class="quote-steps" aria-label="Quote progress"><li class="done">Vehicle</li><li class="done">About you</li><li class="done">Coverage</li><li class="current" aria-current="step">Your price</li></ol>
+        <h1>your price is ready</h1>
+        <p>Step 4 of 4 · review and buy.</p>
+      </div>
+    </section>
+    <section class="quote-form wrap">
+      <div class="price-card">
+        <p class="price-plan" id="plan-name">Standard coverage</p>
+        <p class="price-big"><span id="price">$87</span> <small>/ month</small></p>
+        <p class="demo-crm">Demo price, not a real quote.</p>
+        <a class="cta" id="buy" href="quote-thanks.html">buy this policy</a>
+        <a class="text-link" href="quote-coverage.html">change coverage</a>
+      </div>
+    </section>
+  </main>
+
+  <footer><div class="wrap"><p>Y'Allstate is a fictional company used to demonstrate LiftLab, not a real insurer. Prices are made up. An Acme company.</p></div></footer>
+  <script>
+    var PLANS = { basic: ["Basic coverage", 64], standard: ["Standard coverage", 87], premium: ["Premium coverage", 129] };
+    var plan = PLANS[new URLSearchParams(location.search).get("plan")] ? new URLSearchParams(location.search).get("plan") : "standard";
+    document.getElementById("plan-name").textContent = PLANS[plan][0];
+    document.getElementById("price").textContent = "$" + PLANS[plan][1];
+    window.liftlab && liftlab.push(["track", "quote_priced", { plan: plan }]);
+    var buy = document.getElementById("buy");
+    buy.href = "quote-thanks.html?plan=" + plan;
+    buy.onclick = function () {
+      // A year's premium as revenue, so the Results tab can compare revenue per visitor.
+      window.liftlab && liftlab.push(["track", "policy_purchased", { revenue: PLANS[plan][1] * 12, plan: plan }]);
+      window.liftlab && liftlab.flush && liftlab.flush(true);
+    };
+  </script>
+</body>
+</html>

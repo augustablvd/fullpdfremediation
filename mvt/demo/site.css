@@ -113,3 +113,16 @@ footer .wrap { padding-top: 20px; padding-bottom: 20px; }
 .quote-form .cta { justify-self: start; }
 .demo-crm { color: var(--muted); max-width: 640px; }
 .footer-links a { color: inherit; }
+
+.quote-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 0 0 14px; font-size: 13px; font-weight: 600; }
+.quote-steps li { padding: 4px 10px; border-radius: 999px; background: #eef3f0; color: var(--muted); }
+.quote-steps li.done { background: #d7ece0; color: var(--green); }
+.quote-steps li.current { background: var(--green); color: #fff; }
+.quote-form select { font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.coverage .plan-opt { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; border: 1px solid var(--line); border-radius: 10px; padding: 14px; font-weight: 400; cursor: pointer; }
+.coverage .plan-opt span { color: var(--muted); flex-basis: 100%; padding-left: 26px; }
+.coverage .plan-opt:has(input:checked) { border-color: var(--green); box-shadow: 0 0 0 2px #d7ece0; }
+.price-card { border: 1px solid var(--line); border-top: 6px solid var(--green); border-radius: 10px; padding: 28px; max-width: 420px; display: grid; gap: 10px; justify-items: start; }
+.price-plan { margin: 0; font-weight: 700; }
+.price-big { margin: 0; font-size: 44px; font-weight: 800; color: var(--green); }
+.price-big small { font-size: 16px; color: var(--muted); font-weight: 600; }

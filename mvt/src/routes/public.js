@@ -131,6 +131,12 @@ function num(v) {
   return Number.isFinite(f) && Math.abs(f) < 1e12 ? f : null;
 }
 
+/** Email addresses in query strings (e.g. from GET forms) never reach the database. */
+const EMAIL_RE = /[^\s/?&=]+(@|%40)[^\s/?&=]+\.[a-z]{2,}/gi;
+export function redactUrl(url) {
+  return String(url ?? "").replace(EMAIL_RE, "[redacted]");
+}
+
 const refHost = (ref) => (ref ? hostOf(ref).slice(0, 128) : "");
 
 /** Validate and store a batch from the snippet. Returns counts (useful for tests). */
@@ -139,7 +145,7 @@ export async function ingest(site, payload, { country: ctry = "", qa = false } =
   const sid = String(payload.sid ?? "").slice(0, 64);
   const device = String(payload.device ?? "").slice(0, 16);
   const browser = String(payload.browser ?? "").slice(0, 32);
-  const referrer = String(payload.ref ?? "").slice(0, 1000);
+  const referrer = redactUrl(payload.ref).slice(0, 1000);
   const isNew = payload.isNew === undefined ? true : !!payload.isNew;
   const events = payload.events;
   if (!Array.isArray(events)) return { stored: 0 };
@@ -169,7 +175,7 @@ export async function ingest(site, payload, { country: ctry = "", qa = false } =
       const exp = DIGITS.test(String(ev.e ?? "")) ? exps.get(Number(ev.e)) : undefined;
       const row = {
         site_id: site.id, ts, type: String(etype).slice(0, 24), visitor_id: vid, session_id: sid,
-        url: String(ev.url ?? "").slice(0, 2000), device, browser, country: ctry, referrer, props: {},
+        url: redactUrl(ev.url).slice(0, 2000), device, browser, country: ctry, referrer, props: {},
       };
       if (qa) row.props.qa = true;
 

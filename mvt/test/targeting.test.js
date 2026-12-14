@@ -33,3 +33,10 @@ test("innerHtml drops the section's own tags", async () => {
   assert.equal(innerHtml('<div data-compid="x" class="a"><h1>Hi</h1><p>x</p></div>'), "<h1>Hi</h1><p>x</p>");
   assert.equal(innerHtml("<section>\n  <h1>Hi</h1>\n</section>\n"), "\n  <h1>Hi</h1>\n");
 });
+
+test("email addresses in tracked URLs are redacted", async () => {
+  const { redactUrl } = await import("../src/routes/public.js");
+  assert.equal(redactUrl("https://a.test/q?email=jo%40example.com&zip=60601"), "https://a.test/q?email=[redacted]&zip=60601");
+  assert.equal(redactUrl("https://a.test/q?e=jo.smith@mail.example.co.uk"), "https://a.test/q?e=[redacted]");
+  assert.equal(redactUrl("https://a.test/pricing?plan=premium"), "https://a.test/pricing?plan=premium");
+});
