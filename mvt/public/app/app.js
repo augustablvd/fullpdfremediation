@@ -106,7 +106,14 @@ const routes = [
   [/^#\/admin$/, viewAdmin],
 ];
 
+let routeSeq = 0;
+/** Navigate to a hash, rendering exactly once (hashchange won't fire if it's already there). */
+function go(hash) {
+  if (location.hash === hash) route(); else location.hash = hash;
+}
+
 async function route() {
+  const seq = ++routeSeq;
   if (!state.user) {
     try { state.user = await GET("/api/auth/me"); } catch { return renderLogin(); }
   }
@@ -118,7 +125,11 @@ async function route() {
     const m = hash.match(re);
     if (m) {
       main.innerHTML = '<div class="loading">Loading…</div>';
-      try { await fn(...m.slice(1)); } catch (e) { main.innerHTML = `<div class="card"><b>Error:</b> ${esc(e.message)}</div>`; }
+      try { await fn(...m.slice(1)); } catch (e) {
+        // A newer navigation replaced this page mid-render: its errors are moot.
+        if (seq !== routeSeq) return;
+        main.innerHTML = `<div class="card"><b>Error:</b> ${esc(e.message)}</div>`;
+      }
       return;
     }
   }
@@ -445,7 +456,7 @@ function stopModal(exp) {
     $("#go", m).onclick = async (e) => guarded(e.target, async () => {
       const w = $("#w", m).value;
       await POST(`/api/experiments/${exp.id}/stop`, { winner_variation_id: w ? Number(w) : null });
-      close(); location.hash = `#/experiments/${exp.id}/casestudy`; route();
+      close(); go(`#/experiments/${exp.id}/casestudy`);
     });
   });
 }
