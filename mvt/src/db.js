@@ -139,6 +139,7 @@ async function createSchema(k) {
     t.text("css").defaultTo("");
     t.text("js").defaultTo("");
     t.text("redirect_url").defaultTo("");
+    t.text("html").defaultTo(""); // replaces the target section's contents
     t.text("target").defaultTo(""); // section the variation is pinned to (data attribute value or selector)
     t.text("changes");
     t.text("factor_levels");
@@ -150,6 +151,7 @@ async function createSchema(k) {
     if (!(await k.schema.hasColumn(table, column))) await k.schema.alterTable(table, fn);
   };
   await addColumn("variations", "target", (t) => t.text("target").defaultTo(""));
+  await addColumn("variations", "html", (t) => t.text("html").defaultTo(""));
   await make("goals", (t) => {
     t.increments("id");
     t.integer("experiment_id").references("experiments.id").onDelete("CASCADE").index();

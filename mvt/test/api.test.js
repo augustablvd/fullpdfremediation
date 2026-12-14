@@ -314,3 +314,42 @@ test("section targeting: per-variation target, shared fallback, AI sees only the
   assert.equal(captured.pageHtml, '<div data-section="AllstateSnippet-a39867e0"><h1>Hi</h1></div>');
   assert.equal(captured.targetSelector, '[data-section="AllstateSnippet-a39867e0"]');
 });
+
+test("section HTML: needs a target, ships in the payload, loads from the live page", async () => {
+  const { site, exp } = await setupExperiment();
+  const b = exp.variations[1];
+  let r = await client.patch(`/api/variations/${b.id}`, { html: "<h2>New hero</h2>" });
+  assert.equal(r.status, 400);
+  assert.match(r.json.detail, /Target section/);
+  r = await client.patch(`/api/variations/${b.id}`, { target: "hero-1", html: "<h2>New hero</h2>" });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.html, "<h2>New hero</h2>");
+
+  await client.post(`/api/experiments/${exp.id}/goals`, { name: "CTA", type: "click", selector: ".cta" });
+  await client.post(`/api/experiments/${exp.id}/start`);
+  await client.post(`/api/sites/${site.id}/activate`, { active: true });
+  const js = (await client.get(`/s/${site.site_key}.js`)).text;
+  assert.ok(js.includes('"html":"\\u003ch2>New hero\\u003c/h2>"'), "HTML ships (with < escaped)");
+  assert.equal(js.split('"html":""').length - 1, 1, "control ships no HTML");
+
+  // Load the section's current markup from a page.
+  const http = await import("node:http");
+  const { settings } = await import("../src/config.js");
+  const page = http.createServer((_q, s) => s.end('<main><div data-compid="nav">n</div><div data-compid="hero-1" style="opacity:1">\n<h1>Old hero</h1>\n</div></main>'));
+  await new Promise((ok) => page.listen(0, "127.0.0.1", ok));
+  const prev = settings.allowPrivateFetch;
+  settings.allowPrivateFetch = true;
+  try {
+    const url = `http://127.0.0.1:${page.address().port}/`;
+    r = await client.post(`/api/experiments/${exp.id}/section-html`, { url });
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.json.html, "<h1>Old hero</h1>");
+    assert.equal(r.json.selector, '[data-compid="hero-1"]');
+    r = await client.post(`/api/experiments/${exp.id}/section-html`, { url, target: "missing" });
+    assert.equal(r.status, 400);
+    assert.match(r.json.detail, /Couldn't find/);
+  } finally {
+    settings.allowPrivateFetch = prev;
+    page.close();
+  }
+});

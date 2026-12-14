@@ -370,6 +370,30 @@
       }
     });
   }
+  // Replace the contents of every element matching `scope` with v.html. While the page is
+  // still parsing, the section is hidden and swapped at DOMContentLoaded: the parser would
+  // otherwise keep appending the original children after our markup.
+  function replaceSection(v, scope, after) {
+    var hide = document.createElement("style"), started = false;
+    hide.id = "ll-h-" + v.id;
+    hide.textContent = scope + "{visibility:hidden!important}";
+    (document.head || document.documentElement).appendChild(hide);
+    function unhide() { if (hide.parentNode) hide.parentNode.removeChild(hide); }
+    function swap(el) {
+      if (el.__llHtml === v.id) return;
+      el.__llHtml = v.id;
+      try { el.innerHTML = v.html; } catch (e) { log("section HTML error", e); }
+    }
+    function start() {
+      if (started) return;
+      started = true;
+      waitFor(scope, swap, 30000);  // existing sections now, and any rendered later (SPAs)
+      unhide();
+      after();
+    }
+    onReady(start);
+    setTimeout(function () { unhide(); }, 30000);
+  }
   function injectCss(id, css, scope) {
     if (!css || document.getElementById(id)) return;
     var st = document.createElement("style");
@@ -471,9 +495,14 @@
     var scope = v.target || "";
     injectCss("ll-g-" + exp.id, exp.globalCss);
     injectCss("ll-v-" + v.id, v.css, scope);
-    (v.changes || []).forEach(function (ch) { applyChange(ch, scope); });
+    if (scope && v.html) {
+      // Swap in the section's new markup first; changes and JS then apply to it.
+      replaceSection(v, scope, function () { (v.changes || []).forEach(function (ch) { applyChange(ch, scope); }); runJs(v.js, exp, v, scope); });
+    } else {
+      (v.changes || []).forEach(function (ch) { applyChange(ch, scope); });
+      runJs(v.js, exp, v, scope);
+    }
     runJs(exp.globalJs, exp, v);
-    runJs(v.js, exp, v, scope);
     if (scope) {
       // Only count visitors who actually reach the section under test (all arms alike).
       var exposed = false;

@@ -9,7 +9,7 @@ LiftLab runs on **your** server. You add one snippet to a client's site, and a p
 | **Test types** | A/B/n, full-factorial **multivariate** (factors × levels, auto-generated combinations, main-effects analysis), **split URL** (redirects that keep query parameters), **multi-armed bandit** (Thompson sampling, re-weighted hourly) |
 | **Activation** | Per-site master switch, an approval gate on every launch, pause/resume/stop, mutual-exclusion groups, traffic allocation %, weighted splits for cautious ramps |
 | **Targeting** | URL rules (simple/exact/contains/starts-with/regex, include and exclude), device, browser, new/returning, country (CDN header), language, viewport, query parameters, cookies, referrer, custom JS condition, SPA route changes, manual activation |
-| **Section targeting** | Pin each variation to one section of the page by its `data-compid` (or any attribute or CSS selector). Its CSS, changes and JS are scoped to that section, visitors are counted only when the section actually renders (in every arm, control included), and Claude sees only that section's HTML |
+| **Section targeting** | Pin each variation to one section of the page by its `data-compid` (or any attribute or CSS selector). Replace its HTML (loaded from the live page, then edited), and its CSS, changes and JS are scoped to that section, visitors are counted only when the section actually renders (in every arm, control included), and Claude sees only that section's HTML |
 | **Rendering** | Synchronous snippet with anti-flicker and a timeout, CSS injection, declarative DOM changes applied as elements appear (MutationObserver, so it works on React/Vue/SPAs), sandboxed variation JS with `ll.waitFor` helpers |
 | **Goals** | Click (one goal can cover many elements via comma-separated selectors), **point-and-click element picker on the live site** with bulk goal creation, page view, form submit, scroll depth, time on page, engagement, custom events, **revenue** |
 | **Analytics** | Records every click (click maps and top elements per variation), exposures, page views and custom events. Exposures are mirrored into the client's own analytics: `dataLayer`, GA4 `experience_impression`, Segment "Experiment Viewed", Mixpanel `$experiment_started`, Heap, Clarity and Hotjar |
@@ -83,8 +83,9 @@ Paste that value into a variation's **Target section** field. LiftLab turns it i
 
 With a target set:
 
+- **Section HTML replaces the section's markup.** Click **Load current HTML** (enter a page URL that has the section) to pull the section's current inner HTML into the box, edit it, and save. The section's own tag and `data-compid` stay, so tracking and scoping keep working. While the page is still loading the section is hidden, and the markup is swapped once the browser has parsed it, so the original never flashes. Sections rendered later by an SPA are swapped as they appear. If the section is built by JavaScript and can't be fetched, copy its HTML from your browser's inspector. Design → code can also return new section HTML for bigger redesigns.
 - **CSS is scoped.** `h1 { … }` only matches an `h1` inside the section. Use `:scope` (or `&`) for the section itself. Bare `html` and `body` rules stay page-wide.
-- **Declarative changes are scoped** the same way, and are applied when the section appears.
+- **Declarative changes are scoped** the same way, and are applied when the section appears (after the section HTML, if any).
 - **JS runs once the section exists.** Helpers: `ll.target` (the section element), `ll.find(sel)`, `ll.findAll(sel)` and `ll.within(sel, fn)`.
 - **Exposure waits for the section** (up to 30 s, so it works for late-rendering SPAs). Visitors on pages without that section aren't counted. This applies to every arm. Control takes the shared target when its own field is empty, so the comparison stays fair.
 - **Design → code** sends Claude only that section's HTML. Its code is written relative to the section.

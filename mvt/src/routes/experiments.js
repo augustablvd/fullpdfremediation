@@ -282,7 +282,7 @@ router.post("/experiments/:id/variations", requireRole("editor"), async (req, re
     const vid = await insert("variations", {
       experiment_id: exp.id, key, name, description: str(b, "description", ""),
       weight: Math.max(0, numField(b, "weight", 50)), css: str(b, "css", ""), js: str(b, "js", ""),
-      redirect_url: str(b, "redirect_url", "").trim(), target: str(b, "target", "").trim().slice(0, 500), changes: validateChanges(arr(b, "changes")),
+      redirect_url: str(b, "redirect_url", "").trim(), target: str(b, "target", "").trim().slice(0, 500), html: str(b, "html", ""), changes: validateChanges(arr(b, "changes")),
       factor_levels: [], is_control: isControl,
     }, trx);
     await audit(req.user, "variation.create", "variation", vid, { experiment: exp.id, while_running: exp.status === "running" }, trx);
@@ -299,6 +299,14 @@ router.patch("/variations/:id", requireRole("editor"), async (req, res) => {
   const data = {};
   for (const k of ["name", "description", "css", "js", "redirect_url"]) if (has(b, k) && b[k] !== null) data[k] = str(b, k);
   if (has(b, "target") && b.target !== null) data.target = str(b, "target").trim().slice(0, 500);
+  if (has(b, "html") && b.html !== null) data.html = str(b, "html");
+  const html = data.html ?? v.html ?? "";
+  if (html.trim()) {
+    if (html.length > 200000) throw bad("Section HTML is limited to 200 KB");
+    const target = data.target ?? v.target ?? "";
+    const shared = exp.variations.some((x) => x.id !== v.id && x.target);
+    if (!target && !shared) throw bad("Section HTML replaces the target section, so set a Target section first");
+  }
   if (has(b, "weight") && b.weight !== null) data.weight = Math.max(0, numField(b, "weight"));
   if (has(b, "changes") && b.changes !== null) data.changes = validateChanges(arr(b, "changes"));
   if (has(b, "is_control") && b.is_control !== null) data.is_control = !!b.is_control;

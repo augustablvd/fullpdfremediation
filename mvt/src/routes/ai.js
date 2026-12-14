@@ -6,7 +6,7 @@ import { settings } from "../config.js";
 import { db, fromRow, insert, now, update } from "../db.js";
 import { bad, HttpError, intParam, notFound } from "../http.js";
 import { experimentDict, loadExperiment, loadSite, loadVariation, siteSettings, variationDict } from "../models.js";
-import { extractSection, targetSelector } from "../targeting.js";
+import { dedent, extractSection, innerHtml, targetSelector } from "../targeting.js";
 import { cleanHtml, fetchHtml, FetchError } from "../pageFetch.js";
 import { audit, auth, requireRole } from "../security.js";
 import { invalidate } from "../snippet.js";
@@ -33,6 +33,29 @@ function uploads(req, res, next) {
  * The result is saved as an *unapproved* variation: it cannot go live until a
  * person reviews (and ideally previews) the code and approves it.
  */
+// Current HTML of a section on the live page, so it can be edited into a variation.
+router.post("/experiments/:id/section-html", requireRole("editor"), async (req, res) => {
+  const exp = await loadExperiment(intParam(req.params.id));
+  const site = await loadSite(exp.site_id);
+  const b = req.body || {};
+  const raw = String(b.target || "").trim() || (exp.variations.find((v) => v.target) || {}).target || "";
+  const selector = targetSelector(raw, siteSettings(site).targetAttribute);
+  if (!selector) throw bad("Set a Target section first");
+  const url = String(b.url || "").trim()
+    || (exp.url_rules || []).map((r) => String(r.value || "")).find((v) => v.startsWith("http")) || "";
+  if (!url) throw bad("Enter the URL of a page that has this section");
+  let page;
+  try {
+    page = await fetchHtml(url);
+  } catch (e) {
+    if (e instanceof FetchError) throw bad(`Couldn't load ${url}: ${e.message}`);
+    throw e;
+  }
+  const section = extractSection(page, selector);
+  if (!section) throw bad(`Couldn't find ${selector} on ${url}. If the section is rendered by JavaScript, copy it from your browser's inspector instead.`);
+  res.json({ selector, url, html: dedent(innerHtml(section)) });
+});
+
 router.post("/experiments/:id/ai/generate", requireRole("editor"), uploads, async (req, res) => {
   const exp = await loadExperiment(intParam(req.params.id));
   if (exp.type === "mvt") throw bad("For MVT, generate code per factor level from an A/B draft, then paste it into levels");
@@ -80,7 +103,7 @@ router.post("/experiments/:id/ai/generate", requireRole("editor"), uploads, asyn
     notices.push(...n);
   }
 
-  const existingCode = target ? { css: target.css, js: target.js, changes: target.changes } : null;
+  const existingCode = target ? { css: target.css, js: target.js, changes: target.changes, html: target.html } : null;
 
   let out;
   try {
@@ -96,7 +119,7 @@ router.post("/experiments/:id/ai/generate", requireRole("editor"), uploads, asyn
   const changes = (out.changes || []).filter((c) => c && c.selector && c.action);
   const values = {
     css: out.css || "", js: out.js || "", changes, description: out.summary || "", ai_generated: true, approved: false,
-    target: targetRaw,
+    target: targetRaw, html: sectionSelector ? out.html || "" : "",
   };
   const genId = await db.transaction(async (trx) => {
     let varId;

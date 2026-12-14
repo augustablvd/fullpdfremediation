@@ -60,3 +60,20 @@ export function extractSection(html, selector) {
   }
   return html.slice(start); // unclosed: return the rest
 }
+
+/** The contents of an element's outer HTML (drops its own opening and closing tags). */
+export function innerHtml(outer) {
+  const open = /^<[^>]*>/.exec(outer);
+  if (!open) return outer;
+  const rest = outer.slice(open[0].length);
+  const close = /<\/[a-zA-Z][\w:-]*\s*>\s*$/.exec(rest);
+  return close ? rest.slice(0, close.index) : rest;
+}
+
+/** Remove the indentation shared by every line, so loaded markup is pleasant to edit. */
+export function dedent(text) {
+  const lines = text.replace(/^\s*\n/, "").replace(/\s+$/, "").split("\n");
+  const indents = lines.filter((l) => l.trim()).map((l) => /^[ \t]*/.exec(l)[0].length);
+  const cut = indents.length ? Math.min(...indents) : 0;
+  return lines.map((l) => l.slice(Math.min(cut, /^[ \t]*/.exec(l)[0].length))).join("\n");
+}

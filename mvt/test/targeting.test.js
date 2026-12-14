@@ -27,3 +27,9 @@ test("extractSection returns just the targeted section", () => {
   assert.equal(extractSection(html, targetSelector("missing", "data-compid")), null);
   assert.equal(extractSection(html, "main > div"), null);
 });
+
+test("innerHtml drops the section's own tags", async () => {
+  const { innerHtml } = await import("../src/targeting.js");
+  assert.equal(innerHtml('<div data-compid="x" class="a"><h1>Hi</h1><p>x</p></div>'), "<h1>Hi</h1><p>x</p>");
+  assert.equal(innerHtml("<section>\n  <h1>Hi</h1>\n</section>\n"), "\n  <h1>Hi</h1>\n");
+});

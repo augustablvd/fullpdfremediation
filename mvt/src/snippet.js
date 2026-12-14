@@ -45,7 +45,7 @@ function expPayload(exp, targetAttribute) {
     urlRules: exp.url_rules || [], audience: audience(exp.audience || {}), traffic: exp.traffic_percent,
     group: exp.exclusion_group || "", globalCss: exp.global_css || "", globalJs: exp.global_js || "",
     variations: exp.variations.map((v, i) => ({
-      id: v.id, key: v.key, name: v.name, control: !!v.is_control, weight: v.weight, target: selectors[i] || fallback, css: v.css || "",
+      id: v.id, key: v.key, name: v.name, control: !!v.is_control, weight: v.weight, target: selectors[i] || fallback, html: (selectors[i] || fallback) ? v.html || "" : "", css: v.css || "",
       js: v.js || "", redirect: v.redirect_url || "", changes: v.changes || [],
     })),
     goals: exp.goals.map((g) => ({

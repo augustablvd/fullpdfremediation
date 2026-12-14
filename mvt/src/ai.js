@@ -90,7 +90,13 @@ Target section (when one is given):
   selector is prefixed with the section selector, so write them RELATIVE to the section (e.g. \`h1\`, \`.cta\`).
   To style the section element itself use \`:scope\`. Don't repeat the section selector yourself.
 - \`js\` runs once the section exists, with \`ll.target\` = the section element. Use \`ll.find(sel)\` /
-  \`ll.findAll(sel)\` to query inside it and \`ll.within(sel, fn)\` to wait for late-rendered children.`;
+  \`ll.findAll(sel)\` to query inside it and \`ll.within(sel, fn)\` to wait for late-rendered children.
+- \`html\`: for a redesign that restructures the section, return the section's complete new INNER HTML here
+  (everything inside the section element, not the element itself). The snippet swaps it in before the section
+  is shown, then applies \`css\`, \`changes\` and \`js\` to the new markup. Keep the ids, form names/actions,
+  links and data-* attributes that the page's scripts and analytics rely on. For small edits (copy, colours,
+  one image), leave \`html\` empty and use \`css\`/\`changes\` instead.
+- Without a target section, always return \`html\` as an empty string.`;
 
 export const CHANGE_ACTIONS = ["text", "html", "attr", "style", "hide", "remove", "image", "link", "class_add",
   "class_remove", "insert_before", "insert_after", "prepend", "append"];
@@ -129,10 +135,11 @@ export const DESIGN_SCHEMA = {
         additionalProperties: false,
       },
     },
+    html: { type: "string" },
     qa_checklist: { type: "array", items: { type: "string" } },
     risks: { type: "array", items: { type: "string" } },
   },
-  required: ["summary", "css", "js", "changes", "selectors_used", "suggested_goals", "qa_checklist", "risks"],
+  required: ["summary", "html", "css", "js", "changes", "selectors_used", "suggested_goals", "qa_checklist", "risks"],
   additionalProperties: false,
 };
 

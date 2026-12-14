@@ -676,6 +676,10 @@ async function expVariations(exp, el) {
 function targetAttr(exp) {
   return ((exp._site || {}).settings || {}).targetAttribute || "data-compid";
 }
+function pageUrlFor(exp) {
+  try { const saved = localStorage.getItem(`ll_page_url_${exp.id}`); if (saved) return saved; } catch { /* storage blocked */ }
+  return (exp.url_rules.find((r) => (r.value || "").startsWith("http")) || {}).value || "";
+}
 function sharedTarget(exp) {
   return (exp.variations.find((x) => !x.is_control && x.target) || {}).target || "";
 }
@@ -704,6 +708,17 @@ function variationCard(exp, v) {
       </div>
       ${v.description ? `<p class="small">${esc(v.description)}</p>` : ""}
       ${v.is_control ? `<p class="small muted">Control is the untouched original experience. Leave it empty.</p>` : split ? "" : `
+      <div class="field section-html">
+        <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:4px">
+          <span class="label">Section HTML</span>
+          <span class="row" style="gap:6px;flex-wrap:wrap">
+            <input type="url" data-pageurl placeholder="Page URL with this section" value="${esc(pageUrlFor(exp))}">
+            <button type="button" class="btn sm" data-loadhtml="${v.id}">${v.html ? "Reload" : "Load"} current HTML</button>
+          </span>
+        </div>
+        <textarea name="html" class="code" spellcheck="false" style="min-height:${v.html ? 220 : 70}px" placeholder="Click “Load current HTML” to pull the section from your page, then edit it here.">${esc(v.html || "")}</textarea>
+        <div class="help">Replaces everything inside the target section; the section's own tag and <code>${esc(targetAttr(exp))}</code> stay. Leave empty to keep the original markup. CSS, changes and JS below apply on top of it.</div>
+      </div>
       <div class="grid cols-2">
         <label class="field"><span>CSS</span><textarea name="css" class="code" spellcheck="false">${esc(v.css)}</textarea></label>
         <label class="field"><span>JavaScript</span><textarea name="js" class="code" spellcheck="false" placeholder="ll.waitFor('.hero h1', el => { el.textContent = 'New headline'; });">${esc(v.js)}</textarea>
@@ -729,6 +744,17 @@ function bindVariationCards(exp) {
     if (!d.is_control) delete d.is_control;
     await guarded(e.submitter, async () => { await PATCH(`/api/variations/${f.dataset.varform}`, d); toast("Variation saved"); if (d.is_control) route(); });
   }));
+  $$("[data-loadhtml]").forEach((b) => (b.onclick = () => guarded(b, async () => {
+    const f = b.closest("form");
+    const url = $("[data-pageurl]", f).value.trim();
+    const ta = f.elements.html;
+    if (ta.value.trim() && !confirm("Replace the HTML in this box with the section's current HTML from the page?")) return;
+    const r = await POST(`/api/experiments/${exp.id}/section-html`, { target: f.elements.target.value, url });
+    try { localStorage.setItem(`ll_page_url_${exp.id}`, r.url); } catch { /* storage blocked */ }
+    ta.value = r.html;
+    ta.style.minHeight = "220px";
+    toast(`Loaded ${r.selector} — edit it, then Save`);
+  })));
   $$("[data-approve]").forEach((b) => (b.onclick = () => guarded(b, async () => {
     if (!confirm("Approve this code to run on the live site? Make sure you've reviewed it and checked it with a preview link.")) return;
     await POST(`/api/variations/${b.dataset.approve}/approve`); toast("Approved"); route();
