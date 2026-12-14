@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pricing — Acme Analytics (demo client site)</title>
+  <title>Coverage plans — Y'Allstate (demo client site)</title>
   <script>
     (function () {
       var p = new URLSearchParams(location.search);
@@ -11,26 +11,56 @@
       document.write('<script src="' + host + '/s/' + encodeURIComponent(key) + '.js"><\/script>');
     })();
   </script>
-  <style>
-    body { margin: 0; font: 16px/1.6 system-ui, sans-serif; color: #0f172a; }
-    nav { display: flex; gap: 20px; padding: 16px 32px; border-bottom: 1px solid #e2e8f0; }
-    nav a { color: #334155; text-decoration: none; }
-    .hero { padding: 56px 32px 24px; text-align: center; }
-    .hero h1 { font-size: 40px; margin: 0 0 8px; }
-    .ll-logos { color: #64748b; font-weight: 600; letter-spacing: .03em; }
-    .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; max-width: 960px; margin: 24px auto 64px; padding: 0 32px; }
-    .plan { border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px; text-align: center; }
-    .plan .price { font-size: 36px; font-weight: 700; margin: 8px 0 16px; }
-    .cta { display: inline-block; background: #2563eb; color: #fff; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: 600; border: 0; font-size: 16px; cursor: pointer; }
-  </style>
+  <link rel="stylesheet" href="site.css">
 </head>
 <body>
-  <nav><a href="index.html"><b>Acme Analytics</b></a><a href="index.html#features">Features</a><a href="pricing.html">Pricing</a></nav>
-  <section class="hero"><h1>Simple, transparent pricing</h1><p>Start free. Upgrade when you grow.</p></section>
-  <section class="plans">
-    <div class="plan"><h3>Starter</h3><div class="price">$0</div><button class="cta" onclick="liftlab.push(['track','plan_selected'])">Choose Starter</button></div>
-    <div class="plan"><h3>Growth</h3><div class="price">$49</div><button class="cta" onclick="liftlab.push(['revenue', 49, 'purchase'])">Choose Growth</button></div>
-    <div class="plan"><h3>Scale</h3><div class="price">$199</div><button class="cta" onclick="liftlab.push(['revenue', 199, 'purchase'])">Choose Scale</button></div>
-  </section>
+  <div class="utility">
+    <div class="wrap">
+      <a href="index.html" class="explore">Explore Y'Allstate <span class="chev">▾</span></a>
+      <div class="utility-right"><a href="#">Chicago, IL 60601</a><a href="#">Español</a><a href="#login">Log in</a></div>
+    </div>
+  </div>
+  <header class="masthead">
+    <div class="wrap">
+      <a href="index.html" class="brand"><span class="logo">Y'Allstate</span><span class="tagline">an acme company</span></a>
+      <nav>
+        <a href="index.html#signup" class="pill">get a quote <span class="chev">▾</span></a>
+        <a href="pricing.html">Insurance &amp; more <span class="chev">▾</span></a>
+        <a href="#">Claims <span class="chev">▾</span></a>
+        <a href="#">Find an agent</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero page-hero wrap">
+      <div>
+        <h1>auto coverage that fits your life</h1>
+        <p>Pick a plan, see your price, and switch in minutes.</p>
+      </div>
+    </section>
+    <section class="plans wrap">
+      <div class="plan">
+        <h3>Free estimate</h3>
+        <div class="price">$0</div>
+        <ul><li>Price in 5 minutes</li><li>No obligation</li></ul>
+        <button class="cta" onclick="liftlab.push(['track','plan_selected'])">Get my estimate</button>
+      </div>
+      <div class="plan">
+        <h3>Standard</h3>
+        <div class="price">$49 <small>/ month</small></div>
+        <ul><li>Liability + collision</li><li>Roadside assistance</li></ul>
+        <button class="cta" onclick="liftlab.push(['revenue', 49, 'purchase'])">Choose Standard</button>
+      </div>
+      <div class="plan">
+        <h3>Premium</h3>
+        <div class="price">$199 <small>/ month</small></div>
+        <ul><li>Full coverage, home + auto</li><li>Accident forgiveness</li></ul>
+        <button class="cta" onclick="liftlab.push(['revenue', 199, 'purchase'])">Choose Premium</button>
+      </div>
+    </section>
+  </main>
+
+  <footer><div class="wrap"><p>Y'Allstate is a fictional company used to demonstrate LiftLab, not a real insurer. An Acme company.</p></div></footer>
 </body>
 </html>

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Acme Analytics — demo client site</title>
+  <title>Y'Allstate — demo client site</title>
   <!-- Demo only (loads key from ?key=, default "demo"): the real install is a plain <script src="https://YOUR-LIFTLAB/s/SITE_KEY.js"></script> -->
   <script>
     (function () {
@@ -12,34 +12,103 @@
       document.write('<script src="' + host + '/s/' + encodeURIComponent(key) + '.js"><\/script>');
     })();
   </script>
-  <style>
-    body { margin: 0; font: 16px/1.6 system-ui, sans-serif; color: #0f172a; }
-    nav { display: flex; gap: 20px; padding: 16px 32px; border-bottom: 1px solid #e2e8f0; }
-    nav a { color: #334155; text-decoration: none; }
-    .hero { padding: 72px 32px; background: #f8fafc; text-align: center; }
-    .hero h1 { font-size: 44px; margin: 0 0 12px; }
-    .hero p { font-size: 19px; color: #475569; max-width: 640px; margin: 0 auto 28px; }
-    .cta { display: inline-block; background: #2563eb; color: #fff; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; border: 0; font-size: 16px; cursor: pointer; }
-    .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px; padding: 48px 32px; max-width: 1000px; margin: 0 auto; }
-    .feature { border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; }
-    form { max-width: 420px; margin: 0 auto 64px; display: flex; gap: 8px; padding: 0 32px; }
-    input { flex: 1; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
-  </style>
+  <link rel="stylesheet" href="site.css">
 </head>
 <body>
-  <nav><b>Acme Analytics</b><a href="#features">Features</a><a href="pricing.html" class="pricing">Pricing</a><a href="#login">Log in</a></nav>
-  <section class="hero">
-    <h1 id="headline">Analytics for growing teams</h1>
-    <p class="subhead">Understand your customers with dashboards your whole team can use.</p>
-    <a href="#signup" id="signup" class="cta">Get started</a>
-  </section>
-  <section class="features" id="features">
-    <div class="feature"><h3>Real-time dashboards</h3><p>See what's happening now.</p></div>
-    <div class="feature"><h3>Funnels</h3><p>Find where users drop off.</p></div>
-    <div class="feature"><h3>Cohorts</h3><p>Measure retention over time.</p></div>
-  </section>
-  <form id="newsletter" onsubmit="event.preventDefault(); window.liftlab && liftlab.push(['track', 'newsletter_signup']); this.innerHTML='Thanks!';">
-    <input type="email" placeholder="you@company.com" required><button class="cta" type="submit">Subscribe</button>
-  </form>
+  <div class="utility">
+    <div class="wrap">
+      <a href="#" class="explore">Explore Y'Allstate <span class="chev">▾</span></a>
+      <div class="utility-right">
+        <a href="#"><svg width="12" height="16" viewBox="0 0 12 16" aria-hidden="true"><path fill="currentColor" d="M6 0a6 6 0 0 0-6 6c0 4.5 6 10 6 10s6-5.5 6-10a6 6 0 0 0-6-6zm0 8.5A2.5 2.5 0 1 1 6 3.5a2.5 2.5 0 0 1 0 5z"/></svg> Chicago, IL 60601</a>
+        <a href="#">Español</a>
+        <a href="#login">Log in</a>
+        <a href="#" aria-label="Search"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M15.5 15.5 22 22" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></a>
+      </div>
+    </div>
+  </div>
+
+  <header class="masthead">
+    <div class="wrap">
+      <a href="index.html" class="brand">
+        <span class="logo">Y'Allstate</span>
+        <span class="tagline">an acme company</span>
+      </a>
+      <nav>
+        <a href="#signup" class="pill">get a quote <span class="chev">▾</span></a>
+        <a href="pricing.html" class="pricing">Insurance &amp; more <span class="chev">▾</span></a>
+        <a href="#">Resources <span class="chev">▾</span></a>
+        <a href="#">Claims <span class="chev">▾</span></a>
+        <a href="#">Help &amp; support <span class="chev">▾</span></a>
+        <a href="#">Find an agent</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero wrap">
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 800 520" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fdf6ee"/><stop offset="1" stop-color="#f3e6d6"/></linearGradient>
+          </defs>
+          <rect width="800" height="520" fill="url(#sky)"/>
+          <rect x="430" y="40" width="300" height="260" rx="6" fill="#fffaf3" stroke="#eadcc8" stroke-width="6"/>
+          <line x1="580" y1="40" x2="580" y2="300" stroke="#eadcc8" stroke-width="6"/>
+          <line x1="430" y1="170" x2="730" y2="170" stroke="#eadcc8" stroke-width="6"/>
+          <rect x="0" y="380" width="800" height="140" fill="#e9d6bd"/>
+          <!-- house -->
+          <path d="M470 380V285l85-70 85 70v95z" fill="#16794a"/>
+          <path d="M455 292l100-84 100 84" fill="none" stroke="#0e5c37" stroke-width="14" stroke-linejoin="round"/>
+          <rect x="535" y="320" width="40" height="60" rx="3" fill="#f6c98b"/>
+          <rect x="490" y="300" width="30" height="28" rx="3" fill="#fff4dc"/>
+          <rect x="590" y="300" width="30" height="28" rx="3" fill="#fff4dc"/>
+          <!-- car -->
+          <path d="M620 430h150a14 14 0 0 0 14-14v-18a12 12 0 0 0-9-12l-32-8-26-30a18 18 0 0 0-14-6h-58a18 18 0 0 0-15 8l-20 30-10 3a12 12 0 0 0-9 12v21a14 14 0 0 0 14 14z" fill="#e8735e"/>
+          <path d="M650 360h48l20 24h-84z" fill="#fff4dc"/>
+          <circle cx="652" cy="432" r="18" fill="#2b2b2b"/><circle cx="652" cy="432" r="7" fill="#ddd"/>
+          <circle cx="748" cy="432" r="18" fill="#2b2b2b"/><circle cx="748" cy="432" r="7" fill="#ddd"/>
+        </svg>
+      </div>
+      <div class="hero-card">
+        <h1 id="headline">let’s start an insurance quote</h1>
+        <p class="subhead">Protect your vehicle, your home and your future.<br>
+          Get an estimate online today or call <a href="tel:18005550199">1-800-555-0199</a>.</p>
+        <div class="hero-actions">
+          <a href="#signup" id="signup" class="cta">get a quote</a>
+          <a href="#continue" class="text-link">Continue a quote</a>
+        </div>
+        <div class="stripe" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <section class="quick wrap" id="features">
+      <b>Quick access</b>
+      <a href="#">View ID card <span class="arrow">→</span></a>
+      <a href="#">Pay a bill <span class="arrow">→</span></a>
+      <a href="#">File/track a claim <span class="arrow">→</span></a>
+      <a href="#">Policy information <span class="arrow">→</span></a>
+    </section>
+
+    <section class="reasons wrap">
+      <h2>So many reasons to choose Y'Allstate</h2>
+      <div class="stat"><div class="big">12 million+</div><p>neighbors covered</p></div>
+      <div class="stat"><div class="big">50+ years</div><p>of looking out for y'all</p></div>
+      <div class="stat"><div class="big">$700 saved</div><p>on average by drivers switching to Y'Allstate<sup>1</sup></p></div>
+    </section>
+
+    <section class="newsletter wrap">
+      <h2>Get money-saving tips in your inbox</h2>
+      <form id="newsletter" onsubmit="event.preventDefault(); window.liftlab && liftlab.push(['track', 'newsletter_signup']); this.innerHTML='<p>Thanks — check your inbox!</p>';">
+        <input type="email" placeholder="you@example.com" aria-label="Email address" required>
+        <button class="cta" type="submit">Subscribe</button>
+      </form>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p><sup>1</sup> Demo figure. Y'Allstate is a fictional company used to demonstrate LiftLab, not a real insurer. An Acme company.</p>
+    </div>
+  </footer>
 </body>
 </html>

@@ -90,41 +90,41 @@ export async function seed(siteKey = DEMO_KEY) {
   await db.transaction(async (trx) => {
     // No domain lock, so the demo also works through a tunnel or on a temporary host.
     const siteId = await insert("sites", {
-      name: "Acme Analytics (demo)", site_key: siteKey, domains: [], active: true, settings: { clickTracking: true }, created_at: now,
+      name: "Y'Allstate (demo)", site_key: siteKey, domains: [], active: true, settings: { clickTracking: true }, created_at: now,
     }, trx);
     const base = { site_id: siteId, status: "running", created_at: now, updated_at: now, audience: {}, factors: [] };
 
     // 1) A/B/n test with a clear winner
     const abId = await insert("experiments", {
-      ...base, name: "Homepage hero: benefit-led headline", type: "ab",
-      hypothesis: "Because session recordings show visitors skim past a generic headline, a concrete benefit-led " +
-        "headline and a stronger CTA will increase sign-up clicks.",
+      ...base, name: "Homepage hero: savings-led headline", type: "ab",
+      hypothesis: "Because session recordings show visitors skim past a generic headline, a concrete savings-led " +
+        "headline and a bolder CTA will increase quote starts.",
       url_rules: [{ type: "contains", value: "/demo/", include: true }, { type: "contains", value: "pricing", include: false }],
       settings: { stats_engine: "sequential", mde: 0.1 },
     }, trx);
-    const headline = { selector: "#headline", action: "text", name: "", value: "Find out why customers churn — in 5 minutes" };
+    const headline = { selector: "#headline", action: "text", name: "", value: "see how much you could save in 5 minutes" };
     for (const v of [
       { key: "control", name: "Control (original)", is_control: true, weight: 34, changes: [] },
-      { key: "b", name: "B: Benefit headline", weight: 33, changes: [headline] },
-      { key: "c", name: "C: Benefit + green CTA", weight: 33,
-        css: "#signup{background:#16a34a!important;font-size:18px;padding:16px 34px}",
-        changes: [headline, { selector: "#signup", action: "text", name: "", value: "Start free trial" }] },
+      { key: "b", name: "B: Savings headline", weight: 33, changes: [headline] },
+      { key: "c", name: "C: Savings + bold green CTA", weight: 33,
+        css: "#signup{background:#0b6b3a!important;color:#fff!important;font-size:19px;padding:15px 34px}",
+        changes: [headline, { selector: "#signup", action: "text", name: "", value: "see my price" }] },
     ]) await insert("variations", { ...v, experiment_id: abId, factor_levels: [] }, trx);
-    const g1 = await insert("goals", { experiment_id: abId, name: "Clicked sign-up CTA", type: "click", selector: "#signup", is_primary: true, url_rules: [] }, trx);
-    await insert("goals", { experiment_id: abId, name: "Clicked pricing", type: "click", selector: "nav a.pricing", url_rules: [] }, trx);
+    const g1 = await insert("goals", { experiment_id: abId, name: "Clicked get a quote", type: "click", selector: "#signup", is_primary: true, url_rules: [] }, trx);
+    await insert("goals", { experiment_id: abId, name: "Clicked insurance & more", type: "click", selector: "nav a.pricing", url_rules: [] }, trx);
     await insert("goals", { experiment_id: abId, name: "Purchase revenue", type: "revenue", event_name: "purchase", url_rules: [] }, trx);
     await update("experiments", abId, { primary_goal_id: g1 }, trx);
     await simulate(trx, await loadExperiment(abId, trx), [[0.08, 0.088, 0.101], [0.05, 0.048, 0.047], [0.02, 0.021, 0.024]]);
 
     // 2) Multivariate test
     const mvtId = await insert("experiments", {
-      ...base, name: "Pricing page MVT: headline × CTA × social proof", type: "mvt",
+      ...base, name: "Coverage plans MVT: headline × CTA × social proof", type: "mvt",
       hypothesis: "Testing three page elements together reveals which drives plan selection and whether they interact.",
       url_rules: [{ type: "contains", value: "/pricing", include: true }], settings: {},
       factors: [
-        { name: "Headline", levels: [{ name: "Original" }, { name: "Value-led", js: "ll.waitFor('h1', e => e.textContent = 'Plans that pay for themselves');" }] },
-        { name: "CTA", levels: [{ name: "Original" }, { name: "Orange", css: ".cta{background:#ea580c!important}" }] },
-        { name: "Social proof", levels: [{ name: "None" }, { name: "Logos bar", js: "ll.waitFor('.hero', e => e.insertAdjacentHTML('beforeend', '<p class=ll-logos>Trusted by 4,000 teams</p>'));" }] },
+        { name: "Headline", levels: [{ name: "Original" }, { name: "Value-led", js: "ll.waitFor('h1', e => e.textContent = 'coverage that pays for itself');" }] },
+        { name: "CTA", levels: [{ name: "Original" }, { name: "Green", css: ".cta{background:#0b6b3a!important;color:#fff!important}" }] },
+        { name: "Social proof", levels: [{ name: "None" }, { name: "Logos bar", js: "ll.waitFor('.hero', e => e.insertAdjacentHTML('beforeend', '<p class=ll-logos>Trusted by 12 million neighbors</p>'));" }] },
       ],
     }, trx);
     await regenerateMvt(await loadExperiment(mvtId, trx), trx);
@@ -147,7 +147,7 @@ export async function seed(siteKey = DEMO_KEY) {
     await insert("variations", { experiment_id: splitId, key: "control", name: "Long-form (original)", is_control: true, weight: 50, changes: [], factor_levels: [] }, trx);
     await insert("variations", { experiment_id: splitId, key: "short", name: "Short-form", weight: 50, redirect_url: "https://acme.example/lp-short", changes: [], factor_levels: [] }, trx);
   });
-  console.log(`Seeded site 'Acme Analytics (demo)' with key ${siteKey}`);
+  console.log(`Seeded site 'Y\'Allstate (demo)' with key ${siteKey}`);
   return siteKey;
 }
 
