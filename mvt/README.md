@@ -16,27 +16,27 @@ LiftLab runs on **your** server. You add one snippet to a client's site, and a p
 | **Planning** | Sample-size and duration calculator (rounded up to whole weeks), detectable-lift-by-duration, estimated days remaining, minimum-runtime guardrail against novelty and day-of-week effects, plain-English recommendation |
 | **Claude AI** | **Design → code**: upload mockups and notes. Claude reads a snapshot of the live page and returns CSS, JS, declarative changes, suggested goals, a QA checklist and risks. Output is saved as an *unapproved* draft. **Case study**: a client-ready Markdown report built from the actual results |
 | **QA** | Shareable 72-hour preview links (drafts included, no data recorded), `?ll_force=`, `?ll_debug=1` console logging and badge, `?ll_optout=1`, a reset-data button for QA traffic |
-| **Data** | Raw event export (CSV / NDJSON / JSON, streamed, with date, type and experiment filters), assignments, conversions and results summary. API keys for warehouse pulls. Full REST API with OpenAPI docs at `/api/docs` |
+| **Data** | Raw event export (CSV / NDJSON / JSON, streamed, with date, type and experiment filters), assignments, conversions and results summary. API keys for warehouse pulls. Full REST API, endpoint reference at `/api/docs` |
 | **Privacy & safety** | First-party cookies, optional consent mode (`liftlab.push(['consent', true])`), Do-Not-Track / GPC support, bot filtering (client and server), domain allow-list, rate limiting, conversions attributed from the server-side assignment (never the client's claim) and only after exposure, roles (admin/editor/viewer), audit log, CSRF protection, scrypt password hashing |
 
 ## Quick start
 
 ```bash
 cd mvt
-pip install -r requirements.txt
+npm install
 export LIFTLAB_ADMIN_EMAIL=you@example.com LIFTLAB_ADMIN_PASSWORD='a-long-password' \
-       LIFTLAB_SECRET_KEY="$(python -c 'import secrets;print(secrets.token_hex(32))')" \
+       LIFTLAB_SECRET_KEY="$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))')" \
        ANTHROPIC_API_KEY=sk-ant-...
-uvicorn liftlab.main:app --port 8000
+npm start                     # http://localhost:8000 (PORT or LIFTLAB_PORT to change)
 ```
 
-Open http://localhost:8000 and sign in.
+Requires Node.js 20 or newer. Open http://localhost:8000 and sign in. Docker: `docker build -t liftlab . && docker run -p 8000:8000 --env-file .env liftlab`.
 
 ### One-command demo
 
 ```bash
 cd mvt
-python run_demo.py            # installs deps if needed, seeds data, starts everything
+npm run demo                  # installs deps if needed, seeds data, starts everything
 ```
 
 | | URL |
@@ -47,13 +47,13 @@ python run_demo.py            # installs deps if needed, seeds data, starts ever
 | See what the snippet decides | add `?ll_debug=1` |
 | Force a variation | `?ll_force=1:c` |
 
-Each new browser or private window counts as a new visitor. Your clicks show up in the dashboard next to 3 weeks of simulated results. `--reset` starts fresh, and `--host 0.0.0.0` lets other devices on your network join.
+Each new browser or private window counts as a new visitor. Your clicks show up in the dashboard next to 3 weeks of simulated results. `npm run demo -- --reset` starts fresh, and `--host 0.0.0.0` lets other devices on your network join.
 
 **Showing it to someone remotely:** expose port 8000 with a tunnel, then restart with the public URL so the snippet points there:
 
 ```bash
 cloudflared tunnel --url http://localhost:8000          # or: ngrok http 8000
-python run_demo.py --public-url https://<the-tunnel-url>
+npm run demo -- --public-url https://<the-tunnel-url>
 ```
 
 ## Workflow
@@ -85,8 +85,8 @@ python run_demo.py --public-url https://<the-tunnel-url>
 ## Production notes
 
 * Put LiftLab behind HTTPS on its own subdomain (e.g. `tests.youragency.com`), and set `LIFTLAB_PUBLIC_URL`, `LIFTLAB_SECRET_KEY` and `LIFTLAB_SECURE_COOKIES=1`.
-* Use Postgres (`LIFTLAB_DATABASE_URL=postgresql+psycopg://…` and `pip install psycopg[binary]`). SQLite is fine for low traffic.
-* Run several workers (`uvicorn --workers 4` or gunicorn with uvicorn workers). Visitors' browsers cache the snippet config for `LIFTLAB_SNIPPET_CACHE_SECONDS` (default 60s), so a pause or kill switch takes effect within about a minute.
+* Use Postgres (`LIFTLAB_DATABASE_URL=postgres://user:pass@host/liftlab`; the driver is already a dependency and tables are created on first start). SQLite (the default, a file path) is fine for low traffic.
+* With Postgres you can run several processes behind a load balancer (e.g. `pm2 start src/server.js -i 4`). Visitors' browsers cache the snippet config for `LIFTLAB_SNIPPET_CACHE_SECONDS` (default 60s), so a pause or kill switch takes effect within about a minute.
 * For country targeting, run behind a CDN that adds a country header (Cloudflare, CloudFront, Vercel, Fastly, App Engine).
 * Sites with a strict Content-Security-Policy must allow the LiftLab origin in `script-src`/`connect-src`. Variation JS needs `'unsafe-eval'`. CSS-only and declarative-change variations don't.
 * The rate limiter is per-process. Behind a load balancer, add rate limiting at the proxy as well.
@@ -103,7 +103,7 @@ python run_demo.py --public-url https://<the-tunnel-url>
 ## Tests
 
 ```bash
-pip install pytest httpx && python -m pytest -q tests
+npm test
 ```
 
-The tests cover the stats functions against reference values, byte-for-byte JS↔Python bucketing parity, the end-to-end API flow (simulated traffic → significance → exports → API keys), MVT generation, the AI approval gate, case studies (mocked Claude), auth and CSRF.
+The tests (built-in `node:test`, no extra packages) cover the stats functions against reference values, byte-for-byte bucketing parity between the browser snippet and the server, the end-to-end API flow (simulated traffic → significance → exports → API keys), MVT generation, the AI approval gate, case studies (mocked Claude), auth and CSRF.
