@@ -5,7 +5,8 @@ import { analyze, clickReport } from "../analysis.js";
 import { settings } from "../config.js";
 import { db, fromRow, insert, now, update } from "../db.js";
 import { bad, HttpError, intParam, notFound } from "../http.js";
-import { experimentDict, loadExperiment, loadSite, loadVariation, variationDict } from "../models.js";
+import { experimentDict, loadExperiment, loadSite, loadVariation, siteSettings, variationDict } from "../models.js";
+import { extractSection, targetSelector } from "../targeting.js";
 import { cleanHtml, fetchHtml, FetchError } from "../pageFetch.js";
 import { audit, auth, requireRole } from "../security.js";
 import { invalidate } from "../snippet.js";
@@ -44,6 +45,18 @@ router.post("/experiments/:id/ai/generate", requireRole("editor"), uploads, asyn
   }
   if (!images.length && !instructions.trim()) throw bad("Upload a design image or describe the change");
 
+  // Resolve the variation being revised first: its target section scopes the page HTML we send.
+  let target = null;
+  const variationId = field("variation_id");
+  if (variationId) {
+    target = await loadVariation(intParam(variationId, "variation_id")).catch(() => null);
+    if (!target || target.experiment_id !== exp.id) throw notFound("Variation not found");
+    if (target.is_control) throw bad("Don't put code on the control — it must stay the original experience");
+  }
+  const site = await loadSite(exp.site_id);
+  const targetRaw = (field("target") || target?.target || "").trim().slice(0, 500);
+  const sectionSelector = targetSelector(targetRaw, siteSettings(site).targetAttribute);
+
   const notices = [];
   let html = field("page_html").trim();
   const targetUrl = field("page_url").trim()
@@ -56,26 +69,24 @@ router.post("/experiments/:id/ai/generate", requireRole("editor"), uploads, asyn
       notices.push(`Couldn't snapshot ${targetUrl}: ${e.message}. Claude worked without the live HTML.`);
     }
   }
+  if (html && sectionSelector) {
+    const section = extractSection(html, sectionSelector);
+    if (section) html = section;
+    else notices.push(`Couldn't find ${sectionSelector} in the page HTML, so Claude saw the whole page. Check the target value.`);
+  }
   if (html) {
     const [cleaned, n] = cleanHtml(html);
     html = cleaned;
     notices.push(...n);
   }
 
-  let target = null;
-  const variationId = field("variation_id");
-  if (variationId) {
-    target = await loadVariation(intParam(variationId, "variation_id")).catch(() => null);
-    if (!target || target.experiment_id !== exp.id) throw notFound("Variation not found");
-    if (target.is_control) throw bad("Don't put code on the control — it must stay the original experience");
-  }
   const existingCode = target ? { css: target.css, js: target.js, changes: target.changes } : null;
 
   let out;
   try {
     out = await ai.designToCode({
       images, instructions, pageUrl: targetUrl, pageHtml: html, experimentName: exp.name,
-      hypothesis: exp.hypothesis, existingCode,
+      hypothesis: exp.hypothesis, existingCode, targetSelector: sectionSelector,
     });
   } catch (e) {
     if (e instanceof AIError) throw new HttpError(502, e.message);
@@ -85,6 +96,7 @@ router.post("/experiments/:id/ai/generate", requireRole("editor"), uploads, asyn
   const changes = (out.changes || []).filter((c) => c && c.selector && c.action);
   const values = {
     css: out.css || "", js: out.js || "", changes, description: out.summary || "", ai_generated: true, approved: false,
+    target: targetRaw,
   };
   const genId = await db.transaction(async (trx) => {
     let varId;
@@ -109,7 +121,7 @@ router.post("/experiments/:id/ai/generate", requireRole("editor"), uploads, asyn
     await audit(req.user, "ai.generate", "variation", varId, { experiment: exp.id }, trx);
     return gid;
   });
-  invalidate((await loadSite(exp.site_id)).site_key);
+  invalidate(site.site_key);
   res.json({
     variation: variationDict(await loadVariation(target.id)), generation_id: genId, summary: out.summary ?? null,
     selectors_used: out.selectors_used || [], suggested_goals: out.suggested_goals || [],

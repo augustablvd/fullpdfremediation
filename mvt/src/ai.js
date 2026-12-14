@@ -81,7 +81,16 @@ Move or restyle existing nodes rather than cloning interactive elements when pos
 - No external network requests, no third-party libraries, no eval, no document.write, no tracking of personal data.
 - Vanilla ES2017, wrapped defensively (null checks) so a missing element never throws.
 - If the mockup shows content you cannot know (e.g. new copy), use the copy visible in the design exactly.
-- Be honest in \`risks\` about anything you could not match or that needs manual QA.`;
+- Be honest in \`risks\` about anything you could not match or that needs manual QA.
+
+Target section (when one is given):
+- The variation is pinned to ONE section of the page, identified by a selector such as \`[data-compid="…"]\`.
+  You will be given only that section's HTML. Change only that section.
+- The snippet scopes your code to the section automatically: every CSS selector and every \`changes\`
+  selector is prefixed with the section selector, so write them RELATIVE to the section (e.g. \`h1\`, \`.cta\`).
+  To style the section element itself use \`:scope\`. Don't repeat the section selector yourself.
+- \`js\` runs once the section exists, with \`ll.target\` = the section element. Use \`ll.find(sel)\` /
+  \`ll.findAll(sel)\` to query inside it and \`ll.within(sel, fn)\` to wait for late-rendered children.`;
 
 export const CHANGE_ACTIONS = ["text", "html", "attr", "style", "hide", "remove", "image", "link", "class_add",
   "class_remove", "insert_before", "insert_after", "prepend", "append"];
@@ -130,7 +139,7 @@ export const DESIGN_SCHEMA = {
 export const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 
 /** images: [{ mediaType, data: Buffer }] */
-async function designToCode({ images, instructions, pageUrl, pageHtml, experimentName, hypothesis, existingCode }) {
+async function designToCode({ images, instructions, pageUrl, pageHtml, experimentName, hypothesis, existingCode, targetSelector = "" }) {
   const content = [];
   for (const img of images) {
     if (!ALLOWED_IMAGE_TYPES.has(img.mediaType)) throw new AIError(`Unsupported image type ${img.mediaType}`);
@@ -139,6 +148,9 @@ async function designToCode({ images, instructions, pageUrl, pageHtml, experimen
   const parts = [`Experiment: ${experimentName}`];
   if (hypothesis) parts.push(`Hypothesis: ${hypothesis}`);
   if (pageUrl) parts.push(`Target page URL: ${pageUrl}`);
+  if (targetSelector) {
+    parts.push(`Target section: ${targetSelector}\nChange only this section; write selectors relative to it (they are scoped automatically).`);
+  }
   if (images.length) {
     parts.push(`The ${images.length} attached image(s) are the designer's mockup of the variation. ` +
       "Match layout, hierarchy, spacing, colours, typography and copy as closely as the live page allows.");
@@ -147,7 +159,10 @@ async function designToCode({ images, instructions, pageUrl, pageHtml, experimen
   if (existingCode && Object.values(existingCode).some((v) => (Array.isArray(v) ? v.length : v))) {
     parts.push("Current variation code to revise (keep what still applies):\n" + JSON.stringify(existingCode, null, 2));
   }
-  if (pageHtml) parts.push("Live page HTML (scripts/SVG removed):\n<page_html>\n" + pageHtml + "\n</page_html>");
+  if (pageHtml) {
+    parts.push((targetSelector ? "Target section HTML" : "Live page HTML") +
+      " (scripts/SVG removed):\n<page_html>\n" + pageHtml + "\n</page_html>");
+  }
   else parts.push("No page HTML was provided: infer conservative, well-guarded selectors and flag them in `risks`.");
   parts.push("Produce the variation code.");
   content.push({ type: "text", text: parts.join("\n\n") });

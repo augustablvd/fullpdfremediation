@@ -277,3 +277,40 @@ test("element picker round trip", async () => {
   assert.equal(r.status, 204);
   assert.equal((await client.get(`/api/picker/${p.token}`)).json.selections[0].selector, "#signup");
 });
+
+test("section targeting: per-variation target, shared fallback, AI sees only the section", async () => {
+  const { site, exp } = await setupExperiment();
+  const [control, b] = exp.variations;
+  const r = await client.patch(`/api/variations/${b.id}`, { target: "  AllstateSnippet-a39867e0  ", css: "h1{color:red}" });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.target, "AllstateSnippet-a39867e0");
+
+  await client.post(`/api/experiments/${exp.id}/goals`, { name: "CTA", type: "click", selector: ".cta" });
+  await client.post(`/api/experiments/${exp.id}/start`);
+  await client.post(`/api/sites/${site.id}/activate`, { active: true });
+  let js = (await client.get(`/s/${site.site_key}.js`)).text;
+  const sel = JSON.stringify('[data-compid="AllstateSnippet-a39867e0"]');
+  // Both arms are gated on the same section; control falls back to the shared target.
+  assert.equal(js.split(`"target":${sel}`).length - 1, 2, "control and B both carry the section selector");
+
+  // Sites can use a different attribute.
+  await client.patch(`/api/sites/${site.id}`, { settings: { targetAttribute: "data-section" } });
+  js = (await client.get(`/s/${site.site_key}.js`)).text;
+  assert.ok(js.includes(JSON.stringify('[data-section="AllstateSnippet-a39867e0"]')));
+  assert.equal(control.target, "");
+
+  // Claude gets only the section's HTML.
+  let captured = null;
+  ai.designToCode = async (args) => {
+    captured = args;
+    return { summary: "x", css: "", js: "", changes: [], selectors_used: [], suggested_goals: [], qa_checklist: [], risks: [] };
+  };
+  const form = new FormData();
+  form.append("instructions", "Make it pop");
+  form.append("page_html", '<div data-section="nav">menu</div><div data-section="AllstateSnippet-a39867e0"><h1>Hi</h1></div><footer>f</footer>');
+  form.append("variation_id", String(b.id));
+  const g = await client.request("POST", `/api/experiments/${exp.id}/ai/generate`, { body: form });
+  assert.equal(g.status, 200, g.text);
+  assert.equal(captured.pageHtml, '<div data-section="AllstateSnippet-a39867e0"><h1>Hi</h1></div>');
+  assert.equal(captured.targetSelector, '[data-section="AllstateSnippet-a39867e0"]');
+});

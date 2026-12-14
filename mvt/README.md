@@ -9,6 +9,7 @@ LiftLab runs on **your** server. You add one snippet to a client's site, and a p
 | **Test types** | A/B/n, full-factorial **multivariate** (factors × levels, auto-generated combinations, main-effects analysis), **split URL** (redirects that keep query parameters), **multi-armed bandit** (Thompson sampling, re-weighted hourly) |
 | **Activation** | Per-site master switch, an approval gate on every launch, pause/resume/stop, mutual-exclusion groups, traffic allocation %, weighted splits for cautious ramps |
 | **Targeting** | URL rules (simple/exact/contains/starts-with/regex, include and exclude), device, browser, new/returning, country (CDN header), language, viewport, query parameters, cookies, referrer, custom JS condition, SPA route changes, manual activation |
+| **Section targeting** | Pin each variation to one section of the page by its `data-compid` (or any attribute or CSS selector). Its CSS, changes and JS are scoped to that section, visitors are counted only when the section actually renders (in every arm, control included), and Claude sees only that section's HTML |
 | **Rendering** | Synchronous snippet with anti-flicker and a timeout, CSS injection, declarative DOM changes applied as elements appear (MutationObserver, so it works on React/Vue/SPAs), sandboxed variation JS with `ll.waitFor` helpers |
 | **Goals** | Click (one goal can cover many elements via comma-separated selectors), **point-and-click element picker on the live site** with bulk goal creation, page view, form submit, scroll depth, time on page, engagement, custom events, **revenue** |
 | **Analytics** | Records every click (click maps and top elements per variation), exposures, page views and custom events. Exposures are mirrored into the client's own analytics: `dataLayer`, GA4 `experience_impression`, Segment "Experiment Viewed", Mixpanel `$experiment_started`, Heap, Clarity and Hotjar |
@@ -62,11 +63,33 @@ npm run demo -- --public-url https://<the-tunnel-url>
 2. **Install:** paste the `<head>` snippet (or use the GTM version, which may flicker). The install page shows when the snippet has started reporting.
 3. **New experiment:** choose A/B, multivariate or split URL. Write a hypothesis.
 4. **Variations:** write CSS/JS by hand, or upload a mockup and click **Generate variation**. Review the code, open a **preview link**, then **Approve** it.
+   - **Target section:** paste the `data-compid` of the hero or section under test (e.g. `AllstateSnippet-a39867e0-…`). See *Section targeting* below.
 5. **Goals:** add goals, or click **Open picker** to choose elements on the live site.
 6. **Stats & settings:** pick the stats engine, confidence, MDE and minimum runtime. The planner shows how long the test needs.
 7. **Launch**, then flip the site's **activation switch**.
 8. **Results:** the recommendation banner tells you when to call the test. Stop it, pick the winner, and generate the **case study**.
 9. **Export:** download raw data, or pull it with an API key.
+
+### Section targeting
+
+Many CMSs tag each block with an ID, for example:
+
+```html
+<main id="maincontent">
+  <div data-compid="AllstateSnippet-a39867e0-0ffb-454b-a0ec-3cff60c21a52">…hero…</div>
+```
+
+Paste that value into a variation's **Target section** field. LiftLab turns it into `[data-compid="…"]`. Change the attribute per site under **Site → Settings → Section attribute** (e.g. `data-section`, `data-block-id`). You can also enter `name=value`, `#id`, `.class` or any CSS selector.
+
+With a target set:
+
+- **CSS is scoped.** `h1 { … }` only matches an `h1` inside the section. Use `:scope` (or `&`) for the section itself. Bare `html` and `body` rules stay page-wide.
+- **Declarative changes are scoped** the same way, and are applied when the section appears.
+- **JS runs once the section exists.** Helpers: `ll.target` (the section element), `ll.find(sel)`, `ll.findAll(sel)` and `ll.within(sel, fn)`.
+- **Exposure waits for the section** (up to 30 s, so it works for late-rendering SPAs). Visitors on pages without that section aren't counted. This applies to every arm. Control takes the shared target when its own field is empty, so the comparison stays fair.
+- **Design → code** sends Claude only that section's HTML. Its code is written relative to the section.
+
+The experiment-wide CSS/JS box is never scoped.
 
 ### Tracking API (on the client site)
 

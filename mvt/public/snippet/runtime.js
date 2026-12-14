@@ -307,8 +307,49 @@
       setTimeout(function () { mo.disconnect(); if (!done) log("selector never appeared:", selector); }, timeoutMs || 10000);
     } else onReady(scan);
   }
-  function applyChange(ch) {
-    waitFor(ch.selector, function (el) {
+  // ------------------------------------------------- section targeting --
+  // A variation pinned to a section (e.g. [data-compid="…"]) has its CSS and change
+  // selectors rewritten to live inside that section. ":scope" / "&" mean the section itself.
+  function splitSelectors(sel) {
+    var out = [], depth = 0, cur = "", quote = null;
+    for (var i = 0; i < sel.length; i++) {
+      var c = sel.charAt(i);
+      if (quote) { if (c === quote && sel.charAt(i - 1) !== "\\") quote = null; }
+      else if (c === '"' || c === "'") quote = c;
+      else if (c === "(" || c === "[") depth++;
+      else if (c === ")" || c === "]") depth--;
+      else if (c === "," && depth === 0) { out.push(cur); cur = ""; continue; }
+      cur += c;
+    }
+    out.push(cur);
+    return out;
+  }
+  function scopeSelector(sel, scope) {
+    if (!scope || !sel) return sel;
+    return splitSelectors(sel).map(function (part) {
+      part = part.trim();
+      if (!part) return part;
+      if (/(^|[\s>+~(,])(:scope|&)(?![\w-])/.test(part)) return part.replace(/:scope(?![\w-])|&/g, scope);
+      if (part.indexOf(scope) === 0) return part;
+      // "body.dark h1" -> "body.dark <section> h1"; a bare "body"/"html" rule stays page-level.
+      var root = /^((?:html|body|:root)(?![\w-])[^\s>+~]*)\s+([^>+~].*)$/i.exec(part);
+      if (root) return root[1] + " " + scope + " " + root[2];
+      if (/^(html|body|:root)(?![\w-])[^\s>+~]*$/i.test(part)) return part;
+      return scope + " " + part;
+    }).join(", ");
+  }
+  function scopeRules(rules, scope) {
+    for (var i = 0; i < rules.length; i++) {
+      var r = rules[i];
+      try {
+        if (r.selectorText != null && r.style) r.selectorText = scopeSelector(r.selectorText, scope);
+        else if (r.cssRules && !/keyframes/i.test(r.constructor && r.constructor.name || "") && r.type !== 7) scopeRules(r.cssRules, scope);
+      } catch (e) { log("could not scope CSS rule", e); }
+    }
+  }
+
+  function applyChange(ch, scope) {
+    waitFor(scopeSelector(ch.selector, scope), function (el) {
       if (el.__llApplied && el.__llApplied.indexOf(ch) !== -1) return;
       (el.__llApplied = el.__llApplied || []).push(ch);
       switch (ch.action) {
@@ -329,23 +370,38 @@
       }
     });
   }
-  function injectCss(id, css) {
+  function injectCss(id, css, scope) {
     if (!css || document.getElementById(id)) return;
     var st = document.createElement("style");
     st.id = id; st.textContent = css;
     (document.head || document.documentElement).appendChild(st);
+    if (scope && st.sheet) {
+      try { scopeRules(st.sheet.cssRules, scope); } catch (e) { log("could not scope CSS", e); }
+    }
   }
-  function runJs(code, exp, v) {
+  function runJs(code, exp, v, scope) {
     if (!code) return;
     var helpers = {
       waitFor: waitFor, onReady: onReady, track: track, experiment: exp, variation: v,
       log: log, $: function (s) { return document.querySelector(s); },
       $$: function (s) { return [].slice.call(document.querySelectorAll(s)); }
     };
-    onReady(function () {
+    function run() {
       try { new Function("ll", code)(helpers); }
       catch (e) { log("variation JS error in", exp.name, v.name, e); }
-    });
+    }
+    if (!scope) return onReady(run);
+    // Pinned to a section: run once it exists, with helpers that look inside it.
+    var ran = false;
+    waitFor(scope, function (el) {
+      if (ran) return;
+      ran = true;
+      helpers.target = el;
+      helpers.find = function (s) { return el.querySelector(s); };
+      helpers.findAll = function (s) { return [].slice.call(el.querySelectorAll(s)); };
+      helpers.within = function (s, fn) { waitFor(scopeSelector(s, scope), fn); };
+      run();
+    }, 30000);
   }
   function mergeQuery(target) {
     try {
@@ -412,13 +468,26 @@
         return v;
       }
     }
+    var scope = v.target || "";
     injectCss("ll-g-" + exp.id, exp.globalCss);
-    injectCss("ll-v-" + v.id, v.css);
-    (v.changes || []).forEach(applyChange);
+    injectCss("ll-v-" + v.id, v.css, scope);
+    (v.changes || []).forEach(function (ch) { applyChange(ch, scope); });
     runJs(exp.globalJs, exp, v);
-    runJs(v.js, exp, v);
-    send({ type: "exposure", e: exp.id, v: v.id });
-    notifyAnalytics(exp, v);
+    runJs(v.js, exp, v, scope);
+    if (scope) {
+      // Only count visitors who actually reach the section under test (all arms alike).
+      var exposed = false;
+      waitFor(scope, function () {
+        if (exposed) return;
+        exposed = true;
+        log("section in view:", scope);
+        send({ type: "exposure", e: exp.id, v: v.id });
+        notifyAnalytics(exp, v);
+      }, 30000);
+    } else {
+      send({ type: "exposure", e: exp.id, v: v.id });
+      notifyAnalytics(exp, v);
+    }
     if (!opts.silent) evaluatePageGoals();
     return v;
   }

@@ -6,6 +6,7 @@ import { db, fromRow } from "./db.js";
 import { banditReweight } from "./analysis.js";
 import { hydrate, siteSettings } from "./models.js";
 import { hmacHex, safeEqual } from "./security.js";
+import { targetSelector } from "./targeting.js";
 
 export const RUNTIME_PATH = path.join(PUBLIC_DIR, "snippet", "runtime.js");
 export const PICKER_PATH = path.join(PUBLIC_DIR, "snippet", "picker.js");
@@ -34,13 +35,17 @@ function audience(a = {}) {
   return out;
 }
 
-function expPayload(exp) {
+function expPayload(exp, targetAttribute) {
+  // A variation with no target of its own (usually control) uses the experiment's first target,
+  // so every arm is counted under the same condition: the section is on the page.
+  const selectors = exp.variations.map((v) => targetSelector(v.target, targetAttribute));
+  const fallback = selectors.find(Boolean) || "";
   return {
     id: exp.id, key: `exp${exp.id}`, name: exp.name, type: exp.type, activation: exp.activation,
     urlRules: exp.url_rules || [], audience: audience(exp.audience || {}), traffic: exp.traffic_percent,
     group: exp.exclusion_group || "", globalCss: exp.global_css || "", globalJs: exp.global_js || "",
-    variations: exp.variations.map((v) => ({
-      id: v.id, key: v.key, name: v.name, control: !!v.is_control, weight: v.weight, css: v.css || "",
+    variations: exp.variations.map((v, i) => ({
+      id: v.id, key: v.key, name: v.name, control: !!v.is_control, weight: v.weight, target: selectors[i] || fallback, css: v.css || "",
       js: v.js || "", redirect: v.redirect_url || "", changes: v.changes || [],
     })),
     goals: exp.goals.map((g) => ({
@@ -63,7 +68,7 @@ export async function buildConfig(site) {
         await banditReweight(exp);
       }
       // Only ship approved variations; unapproved AI drafts never reach visitors.
-      if (exp.variations.every((v) => v.approved)) experiments.push(expPayload(exp));
+      if (exp.variations.every((v) => v.approved)) experiments.push(expPayload(exp, siteSettings(site).targetAttribute));
     }
   }
   const groups = {};
@@ -107,6 +112,6 @@ export async function buildPreviewConfig(site, token) {
   if (!variation) return null;
   const base = { ...(await buildConfig(site)) };
   const others = base.experiments.filter((e) => e.id !== exp.id);
-  const previewExp = { ...expPayload(exp), urlRules: [], audience: {}, traffic: 100 }; // preview anywhere
+  const previewExp = { ...expPayload(exp, siteSettings(site).targetAttribute), urlRules: [], audience: {}, traffic: 100 }; // preview anywhere
   return { ...base, experiments: [previewExp, ...others], preview: { experimentId: exp.id, variationKey: variation.key } };
 }

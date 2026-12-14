@@ -1,0 +1,29 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { extractSection, targetSelector } from "../src/targeting.js";
+
+test("targetSelector turns a section id into a selector", () => {
+  assert.equal(targetSelector("", "data-compid"), "");
+  assert.equal(targetSelector("  ", "data-compid"), "");
+  assert.equal(targetSelector("AllstateSnippet-a39867e0", "data-compid"), '[data-compid="AllstateSnippet-a39867e0"]');
+  assert.equal(targetSelector("hero-1", "data-section"), '[data-section="hero-1"]');
+  assert.equal(targetSelector("data-id=promo", "data-compid"), '[data-id="promo"]');
+  assert.equal(targetSelector("#hero", "data-compid"), "#hero");
+  assert.equal(targetSelector(".hero-card", "data-compid"), ".hero-card");
+  assert.equal(targetSelector('[data-compid="x"]', "data-compid"), '[data-compid="x"]');
+  assert.equal(targetSelector("main > div", "data-compid"), "main > div");
+  assert.equal(targetSelector('we"ird', "data-compid"), '[data-compid="we\\"ird"]');
+});
+
+test("extractSection returns just the targeted section", () => {
+  const html = `<main id="maincontent"><div data-compid="nav"><div>menu</div></div>
+    <div style="opacity:1" data-compid="hero-1"><div><h1>Hi</h1></div><div>more</div></div>
+    <div data-compid="footer">f</div></main>`;
+  const hero = extractSection(html, targetSelector("hero-1", "data-compid"));
+  assert.ok(hero.startsWith('<div style="opacity:1" data-compid="hero-1">'));
+  assert.ok(hero.endsWith("<div>more</div></div>"));
+  assert.ok(!hero.includes("footer"));
+  assert.ok(extractSection(html, "#maincontent").includes("footer"));
+  assert.equal(extractSection(html, targetSelector("missing", "data-compid")), null);
+  assert.equal(extractSection(html, "main > div"), null);
+});

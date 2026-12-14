@@ -317,6 +317,8 @@ async function siteSettings(site, el) {
         <label class="field"><span>Domains</span><input type="text" name="domains" value="${esc((site.domains || []).join(", "))}"></label>
         <label class="field"><span>Cookie domain</span><input type="text" name="cookieDomain" value="${esc(s.cookieDomain)}" placeholder=".acme.com">
           <div class="help">Set to share visitor IDs across subdomains (needed for split-URL tests between subdomains).</div></label>
+        <label class="field"><span>Section attribute</span><input type="text" name="targetAttribute" value="${esc(s.targetAttribute || "data-compid")}" placeholder="data-compid">
+          <div class="help">The attribute your page uses to identify sections. A variation's "Target section" value is matched against it, e.g. <code>${esc(s.targetAttribute || "data-compid")}="Hero-123"</code>.</div></label>
       </div>
       <div class="card"><h2>Rendering & tracking</h2>
         <div class="checks stack" style="flex-direction:column">
@@ -347,7 +349,7 @@ async function siteSettings(site, el) {
     await guarded(e.submitter, async () => {
       await PATCH(`/api/sites/${site.id}`, {
         name: d.name, domains: d.domains.split(/[\s,]+/).filter(Boolean),
-        settings: { cookieDomain: d.cookieDomain, antiFlicker: d.antiFlicker, clickTracking: d.clickTracking,
+        settings: { cookieDomain: d.cookieDomain, targetAttribute: (d.targetAttribute || "").trim() || "data-compid", antiFlicker: d.antiFlicker, clickTracking: d.clickTracking,
           requireConsent: d.requireConsent, respectDnt: d.respectDnt, antiFlickerMs: d.antiFlickerMs, analytics },
       });
       toast("Saved");
@@ -626,6 +628,7 @@ function drawClickmap(canvas) {
 // ------------------------------------------------------------ variations --
 async function expVariations(exp, el) {
   const editable = true;
+  try { exp._site = await GET(`/api/sites/${exp.site_id}`); } catch { exp._site = null; }
   el.innerHTML = `
     ${exp.status === "running" ? `<div class="banner warn"><span class="ico">!</span><div><strong>This experiment is live.</strong>Changing variation code mid-test mixes two experiences into one result. Prefer pausing, duplicating, and relaunching.</div></div>` : ""}
     <div class="card" id="ai-card"><h2>✨ Design → code with Claude</h2>
@@ -639,6 +642,8 @@ async function expVariations(exp, el) {
           <label class="field"><span>Page URL to snapshot</span><input type="url" name="page_url" placeholder="${esc((exp.url_rules[0] || {}).value || "https://…")}">
             <div class="help">Defaults to the experiment's page. Pages behind login? Paste the HTML below instead.</div></label>
           <label class="field"><span>Page HTML (optional)</span><textarea name="page_html" class="code" style="min-height:70px" placeholder="<section class='hero'>…</section>"></textarea></label>
+          <label class="field"><span>Target section</span><input type="text" name="target" value="${esc(sharedTarget(exp))}" placeholder="e.g. AllstateSnippet-a39867e0-…" spellcheck="false">
+            <div class="help">The section's <code>${esc(targetAttr(exp))}</code> value. Claude only sees and changes that section.</div></label>
           <label class="field"><span>Write into</span><select name="variation_id"><option value="">New variation</option>
             ${exp.variations.filter((v) => !v.is_control).map((v) => `<option value="${v.id}">${esc(v.name)} (revise)</option>`).join("")}</select></label>
         </div>
@@ -668,6 +673,13 @@ async function expVariations(exp, el) {
   bindVariationCards(exp);
 }
 
+function targetAttr(exp) {
+  return ((exp._site || {}).settings || {}).targetAttribute || "data-compid";
+}
+function sharedTarget(exp) {
+  return (exp.variations.find((x) => !x.is_control && x.target) || {}).target || "";
+}
+
 function variationCard(exp, v) {
   const split = exp.type === "split_url";
   return `<div class="var-card" data-var="${v.id}">
@@ -685,13 +697,17 @@ function variationCard(exp, v) {
         <label class="field"><span>Traffic weight</span><input type="number" name="weight" value="${v.weight}" min="0" step="any">
           <div class="help">Relative — e.g. 50/50, or 90/10 for a cautious ramp.</div></label>
         ${split && !v.is_control ? `<label class="field"><span>Redirect URL</span><input type="url" name="redirect_url" value="${esc(v.redirect_url)}"></label>` : ""}
+        ${split ? "" : `<label class="field"><span>Target section</span><input type="text" name="target" value="${esc(v.target || "")}" placeholder="${v.is_control ? esc(sharedTarget(exp) || "same as the other variations") : "e.g. AllstateSnippet-a39867e0-…"}" spellcheck="false">
+          <div class="help">${v.is_control
+            ? "Leave empty to use the same section as the other variations. Visitors are counted only when that section is on the page."
+            : `Paste the section's <code>${esc(targetAttr(exp))}</code> value (or any CSS selector). This variation's code only changes that section, and visitors are counted only when it's on the page.`}</div></label>`}
       </div>
       ${v.description ? `<p class="small">${esc(v.description)}</p>` : ""}
       ${v.is_control ? `<p class="small muted">Control is the untouched original experience. Leave it empty.</p>` : split ? "" : `
       <div class="grid cols-2">
         <label class="field"><span>CSS</span><textarea name="css" class="code" spellcheck="false">${esc(v.css)}</textarea></label>
         <label class="field"><span>JavaScript</span><textarea name="js" class="code" spellcheck="false" placeholder="ll.waitFor('.hero h1', el => { el.textContent = 'New headline'; });">${esc(v.js)}</textarea>
-          <div class="help">Runs on DOM ready with helpers <code>ll.waitFor(sel, fn)</code>, <code>ll.$</code>, <code>ll.$$</code>, <code>ll.track(name)</code>.</div></label>
+          <div class="help">Runs on DOM ready with helpers <code>ll.waitFor(sel, fn)</code>, <code>ll.$</code>, <code>ll.$$</code>, <code>ll.track(name)</code>. With a target section it runs once the section appears, and <code>ll.target</code> (the section), <code>ll.find(sel)</code> and <code>ll.findAll(sel)</code> search inside it.</div></label>
       </div>
       <details><summary>Declarative changes (${(v.changes || []).length})</summary>
         <label class="field"><span>JSON list of {selector, action, value, name}</span>
@@ -743,7 +759,7 @@ async function aiGenerate(exp, form, btn) {
   const fd = new FormData();
   const d = formData(form);
   for (const f of form.elements.images.files) fd.append("images", f);
-  ["instructions", "page_url", "page_html", "variation_id"].forEach((k) => d[k] && fd.append(k, d[k]));
+  ["instructions", "page_url", "page_html", "variation_id", "target"].forEach((k) => d[k] && fd.append(k, d[k]));
   const out = $("#ai-out");
   await guarded(btn, async () => {
     out.innerHTML = `<p class="muted"><span class="spinner"></span> Claude is reading the design and the page…</p>`;

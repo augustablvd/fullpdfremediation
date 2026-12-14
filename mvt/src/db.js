@@ -139,11 +139,17 @@ async function createSchema(k) {
     t.text("css").defaultTo("");
     t.text("js").defaultTo("");
     t.text("redirect_url").defaultTo("");
+    t.text("target").defaultTo(""); // section the variation is pinned to (data attribute value or selector)
     t.text("changes");
     t.text("factor_levels");
     t.integer("ai_generated").defaultTo(0);
     t.integer("approved").defaultTo(1);
   });
+  // Columns added after the first release: add them to existing databases.
+  const addColumn = async (table, column, fn) => {
+    if (!(await k.schema.hasColumn(table, column))) await k.schema.alterTable(table, fn);
+  };
+  await addColumn("variations", "target", (t) => t.text("target").defaultTo(""));
   await make("goals", (t) => {
     t.increments("id");
     t.integer("experiment_id").references("experiments.id").onDelete("CASCADE").index();

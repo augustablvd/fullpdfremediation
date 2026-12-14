@@ -102,11 +102,12 @@ export async function seed(siteKey = DEMO_KEY) {
       url_rules: [{ type: "contains", value: "/demo/", include: true }, { type: "contains", value: "pricing", include: false }],
       settings: { stats_engine: "sequential", mde: 0.1 },
     }, trx);
+    const hero = "YAllstateHero-7b2e9d41"; // the hero's data-compid on demo/index.html
     const headline = { selector: "#headline", action: "text", name: "", value: "see how much you could save in 5 minutes" };
     for (const v of [
       { key: "control", name: "Control (original)", is_control: true, weight: 34, changes: [] },
-      { key: "b", name: "B: Savings headline", weight: 33, changes: [headline] },
-      { key: "c", name: "C: Savings + bold green CTA", weight: 33,
+      { key: "b", name: "B: Savings headline", weight: 33, target: hero, changes: [headline] },
+      { key: "c", name: "C: Savings + bold green CTA", weight: 33, target: hero,
         css: "#signup{background:#0b6b3a!important;color:#fff!important;font-size:19px;padding:15px 34px}",
         changes: [headline, { selector: "#signup", action: "text", name: "", value: "see my price" }] },
     ]) await insert("variations", { ...v, experiment_id: abId, factor_levels: [] }, trx);
