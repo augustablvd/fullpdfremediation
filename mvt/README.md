@@ -58,6 +58,29 @@ cloudflared tunnel --url http://localhost:8000          # or: ngrok http 8000
 npm run demo -- --public-url https://<the-tunnel-url>
 ```
 
+### Share the demo online (Render, nothing to install)
+
+1. Sign in at [render.com](https://render.com) with GitHub, then choose **New → Web Service** and pick this repository.
+2. Fill in:
+   - **Branch:** the branch with LiftLab on it
+   - **Root Directory:** `mvt`
+   - **Runtime:** Node
+   - **Build Command:** `npm ci`
+   - **Start Command:** `node run-demo.js --host 0.0.0.0 --no-browser --reset`
+   - **Instance type:** Free
+3. Under **Environment Variables**, add `LIFTLAB_ADMIN_PASSWORD` (a password of your choice) and `NODE_VERSION` = `22`. Add `ANTHROPIC_API_KEY` only if you want the Claude features live, and only if you trust everyone you give the admin login to.
+4. Click **Create Web Service**. After a few minutes it's live at `https://<name>.onrender.com`, with the dashboard at `/` and the demo site at `/demo/`.
+
+Notes:
+- The demo picks up Render's address and port automatically.
+- When the address isn't localhost it runs in *shared mode*: it never uses the local `liftlab-demo` password (it uses yours, or a random one printed in the logs), and it refuses page snapshots from private network addresses.
+- Free instances sleep after about 15 minutes without visits, and the first visit after that takes about a minute. Open it a few minutes before you present.
+- Each restart reseeds the demo data, so changes made during a demo don't survive a restart.
+- On a single shared address the quote funnel stays on the same domain. The two-domain hand-off is only visible when running locally.
+- Give other people a **viewer** account (Admin → Users) rather than the admin login.
+
+The same command works with any tunnel (`--public-url https://…`) if you can run one.
+
 ## Workflow
 
 1. **Sites → New site.** Enter the client's domains.

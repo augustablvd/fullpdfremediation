@@ -40,3 +40,17 @@ test("email addresses in tracked URLs are redacted", async () => {
   assert.equal(redactUrl("https://a.test/q?e=jo.smith@mail.example.co.uk"), "https://a.test/q?e=[redacted]");
   assert.equal(redactUrl("https://a.test/pricing?plan=premium"), "https://a.test/pricing?plan=premium");
 });
+
+test("page snapshots refuse private addresses, including IP literals", async () => {
+  const { fetchHtml, FetchError } = await import("../src/pageFetch.js");
+  const { settings } = await import("../src/config.js");
+  const prev = settings.allowPrivateFetch;
+  settings.allowPrivateFetch = false;
+  try {
+    for (const u of ["http://127.0.0.1:1/", "http://[::1]:1/", "http://10.0.0.5/", "http://169.254.169.254/latest/meta-data/", "http://localhost:1/"]) {
+      await assert.rejects(fetchHtml(u), (e) => e instanceof FetchError && /private|internal/i.test(e.message), u);
+    }
+  } finally {
+    settings.allowPrivateFetch = prev;
+  }
+});

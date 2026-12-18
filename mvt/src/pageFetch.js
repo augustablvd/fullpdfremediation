@@ -92,6 +92,11 @@ export async function fetchHtml(rawUrl, maxRedirects = 4) {
   }
   for (let i = 0; i <= maxRedirects; i++) {
     if (!["http:", "https:"].includes(url.protocol) || !url.hostname) throw new FetchError("Only http(s) URLs are allowed");
+    // Node skips the DNS lookup (and so safeLookup's check) for IP-literal hosts: check them here.
+    const literal = url.hostname.replace(/^\[|\]$/g, "");
+    if (net.isIP(literal) && !settings.allowPrivateFetch && isPrivateAddress(literal)) {
+      throw new FetchError("Refusing to fetch a private/internal address");
+    }
     const res = await getOnce(url);
     if (res.redirect) {
       url = res.redirect;
