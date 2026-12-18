@@ -315,6 +315,32 @@ test("section targeting: per-variation target, shared fallback, AI sees only the
   assert.equal(captured.targetSelector, '[data-section="AllstateSnippet-a39867e0"]');
 });
 
+test("one code block: split into html, css and js; a pasted section wrapper is unwrapped", async () => {
+  const { exp } = await setupExperiment();
+  const b = exp.variations[1];
+  const code = `<section class="hero" data-compid="hero-1">
+  <h2>New hero</h2>
+  <button id="go">Go</button>
+</section>
+<style>h2 { color: red; }</style>
+<script src="https://cdn.example.test/lib.js"></script>
+<script>
+  ll.find("#go").onclick = () => ll.track("go");
+</script>`;
+  let r = await client.patch(`/api/variations/${b.id}`, { code });
+  assert.equal(r.status, 400, "markup still needs a target section");
+  r = await client.patch(`/api/variations/${b.id}`, { target: "hero-1", code });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.html, '<h2>New hero</h2>\n<button id="go">Go</button>');
+  assert.equal(r.json.css, "h2 { color: red; }");
+  assert.equal(r.json.js, 'll.loadScript("https://cdn.example.test/lib.js");\n\nll.find("#go").onclick = () => ll.track("go");');
+  // Script-only code keeps the original markup.
+  r = await client.patch(`/api/variations/${b.id}`, { code: "<script>ll.target.hidden = true;</script>" });
+  assert.equal(r.json.html, "");
+  assert.equal(r.json.css, "");
+  assert.equal(r.json.js, "ll.target.hidden = true;");
+});
+
 test("section HTML: needs a target, ships in the payload, loads from the live page", async () => {
   const { site, exp } = await setupExperiment();
   const b = exp.variations[1];

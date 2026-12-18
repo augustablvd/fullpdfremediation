@@ -697,6 +697,27 @@ function sharedTarget(exp) {
   return (exp.variations.find((x) => !x.is_control && x.target) || {}).target || "";
 }
 
+const CODE_PLACEHOLDER = `<h1>New headline</h1>
+<a class="btn" href="/quote">Get a quote</a>
+
+<style>
+  h1 { color: #0b6b3a; }
+</style>
+
+<script>
+  ll.find("a.btn").addEventListener("click", () => ll.track("hero_cta"));
+</script>`;
+
+// The single code box shows a variation's html, css and js as one block (split again on save).
+function variationCode(v) {
+  const parts = [];
+  if ((v.html || "").trim()) parts.push(v.html.trim());
+  if ((v.css || "").trim()) parts.push(`<style>\n${v.css.trim()}\n</style>`);
+  if ((v.js || "").trim()) parts.push(`<script>\n${v.js.trim()}\n</script>`);
+  return parts.join("\n\n");
+}
+const CODE_BLOCKS = /<style\b[^>]*>[\s\S]*?<\/style\s*>|<script\b[^>]*>[\s\S]*?<\/script\s*>/gi;
+
 function variationCard(exp, v) {
   const split = exp.type === "split_url";
   return `<div class="var-card" data-var="${v.id}">
@@ -723,19 +744,20 @@ function variationCard(exp, v) {
       ${v.is_control ? `<p class="small muted">Control is the untouched original experience. Leave it empty.</p>` : split ? "" : `
       <div class="field section-html">
         <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:4px">
-          <span class="label">Section HTML</span>
+          <span class="label">Code</span>
           <span class="row" style="gap:6px;flex-wrap:wrap">
             <input type="url" data-pageurl placeholder="Page URL with this section" value="${esc(pageUrlFor(exp))}">
-            <button type="button" class="btn sm" data-loadhtml="${v.id}">${v.html ? "Reload" : "Load"} current HTML</button>
+            <button type="button" class="btn sm" data-loadhtml="${v.id}">Load current HTML</button>
           </span>
         </div>
-        <textarea name="html" class="code" spellcheck="false" style="min-height:${v.html ? 220 : 70}px" placeholder="Click “Load current HTML” to pull the section from your page, then edit it here.">${esc(v.html || "")}</textarea>
-        <div class="help">Replaces everything inside the target section; the section's own tag and <code>${esc(targetAttr(exp))}</code> stay. Leave empty to keep the original markup. CSS, changes and JS below apply on top of it.</div>
-      </div>
-      <div class="grid cols-2">
-        <label class="field"><span>CSS</span><textarea name="css" class="code" spellcheck="false">${esc(v.css)}</textarea></label>
-        <label class="field"><span>JavaScript</span><textarea name="js" class="code" spellcheck="false" placeholder="ll.waitFor('.hero h1', el => { el.textContent = 'New headline'; });">${esc(v.js)}</textarea>
-          <div class="help">Runs on DOM ready with helpers <code>ll.waitFor(sel, fn)</code>, <code>ll.$</code>, <code>ll.$$</code>, <code>ll.track(name)</code>. With a target section it runs once the section appears, and <code>ll.target</code> (the section), <code>ll.find(sel)</code> and <code>ll.findAll(sel)</code> search inside it.</div></label>
+        <textarea name="code" class="code" spellcheck="false" style="min-height:${variationCode(v) ? 260 : 120}px" placeholder="${esc(CODE_PLACEHOLDER)}">${esc(variationCode(v))}</textarea>
+        <div class="help">One block, like Adobe Target: HTML, plus any <code>&lt;style&gt;</code> and <code>&lt;script&gt;</code> tags.
+          <ul class="tight">
+            <li><b>HTML</b> replaces everything inside the target section. Paste just its contents or the whole section: the section's own tag and <code>${esc(targetAttr(exp))}</code> stay on the page. No HTML means the original markup stays.</li>
+            <li><b>&lt;style&gt;</b> only affects the target section.</li>
+            <li><b>&lt;script&gt;</b> runs after the HTML is in place. <code>ll.target</code> is the section, <code>ll.find(sel)</code> / <code>ll.findAll(sel)</code> search inside it, and <code>ll.track(name)</code> records an event. <code>&lt;script src="…"&gt;</code> loads that file.</li>
+            <li>Replacing the HTML removes anything the site's own scripts attached to the old markup (sliders, menus, form handlers). Re-attach that behavior in a <code>&lt;script&gt;</code>, or leave the HTML out and change the section with script only.</li>
+          </ul></div>
       </div>
       <details><summary>Declarative changes (${(v.changes || []).length})</summary>
         <label class="field"><span>JSON list of {selector, action, value, name}</span>
@@ -755,17 +777,25 @@ function bindVariationCards(exp) {
       try { d.changes = JSON.parse(d.changes || "[]"); } catch { return toast("Declarative changes must be valid JSON", true); }
     }
     if (!d.is_control) delete d.is_control;
-    await guarded(e.submitter, async () => { await PATCH(`/api/variations/${f.dataset.varform}`, d); toast("Variation saved"); if (d.is_control) route(); });
+    await guarded(e.submitter, async () => {
+      const saved = await PATCH(`/api/variations/${f.dataset.varform}`, d);
+      // Show the code as it will run (e.g. a pasted section wrapper is unwrapped).
+      if (f.elements.code && !d.is_control) f.elements.code.value = variationCode(saved);
+      toast("Variation saved");
+      if (d.is_control) route();
+    });
   }));
   $$("[data-loadhtml]").forEach((b) => (b.onclick = () => guarded(b, async () => {
     const f = b.closest("form");
     const url = $("[data-pageurl]", f).value.trim();
-    const ta = f.elements.html;
-    if (ta.value.trim() && !confirm("Replace the HTML in this box with the section's current HTML from the page?")) return;
+    const ta = f.elements.code;
+    const blocks = ta.value.match(CODE_BLOCKS) || [];
+    const markup = ta.value.replace(CODE_BLOCKS, "").trim();
+    if (markup && !confirm("Replace the HTML in this box with the section's current HTML from the page? Your <style> and <script> blocks are kept.")) return;
     const r = await POST(`/api/experiments/${exp.id}/section-html`, { target: f.elements.target.value, url });
     try { localStorage.setItem(`ll_page_url_${exp.id}`, r.url); } catch { /* storage blocked */ }
-    ta.value = r.html;
-    ta.style.minHeight = "220px";
+    ta.value = [r.html, ...blocks].join("\n\n");
+    ta.style.minHeight = "260px";
     toast(`Loaded ${r.selector} — edit it, then Save`);
   })));
   $$("[data-approve]").forEach((b) => (b.onclick = () => guarded(b, async () => {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { extractSection, targetSelector } from "../src/targeting.js";
+import { combineCode, extractSection, splitCode, targetSelector } from "../src/targeting.js";
 
 test("targetSelector turns a section id into a selector", () => {
   assert.equal(targetSelector("", "data-compid"), "");
@@ -53,4 +53,18 @@ test("page snapshots refuse private addresses, including IP literals", async () 
   } finally {
     settings.allowPrivateFetch = prev;
   }
+});
+
+test("splitCode separates markup, styles and scripts", () => {
+  const sel = targetSelector("hero-1");
+  assert.deepEqual(splitCode("<h1>Hi</h1>", sel), { html: "<h1>Hi</h1>", css: "", js: "" });
+  assert.deepEqual(splitCode('<div data-compid="hero-1"><h1>Hi</h1></div>', sel), { html: "<h1>Hi</h1>", css: "", js: "" });
+  // Not the target section: left as-is.
+  assert.equal(splitCode('<div data-compid="other"><h1>Hi</h1></div>', sel).html, '<div data-compid="other"><h1>Hi</h1></div>');
+  const ld = '<script type="application/ld+json">{"a":1}</script>';
+  assert.equal(splitCode(ld, sel).html, ld, "non-JS scripts stay in the markup");
+  assert.equal(splitCode('<script type="module">x()</script>', sel).js, "x()");
+  const parts = splitCode("<p>A</p>\n<style>\n  p { color: red }\n</style>\n<script>go()</script>", sel);
+  assert.deepEqual(parts, { html: "<p>A</p>", css: "p { color: red }", js: "go()" });
+  assert.deepEqual(splitCode(combineCode(parts), sel), parts, "round-trips");
 });

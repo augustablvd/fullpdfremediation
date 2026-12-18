@@ -77,3 +77,40 @@ export function dedent(text) {
   const cut = indents.length ? Math.min(...indents) : 0;
   return lines.map((l) => l.slice(Math.min(cut, /^[ \t]*/.exec(l)[0].length))).join("\n");
 }
+
+const JS_TYPE = /^\s*(?:text\/javascript|application\/javascript|module)?\s*$/i;
+
+/**
+ * Split one Adobe Target–style code block into the parts the runtime applies:
+ *   <style>…</style>              -> css (scoped to the target section by the runtime)
+ *   <script>…</script>            -> js  (runs after the HTML is in place, with the ll helpers)
+ *   <script src="…"></script>     -> js  ll.loadScript("…")
+ *   everything else               -> html (replaces the target section's contents)
+ * If the markup is the target section itself (its wrapper tag was pasted too), only its
+ * contents are kept: the section's own tag stays on the page.
+ */
+export function splitCode(code, selector = "") {
+  const css = [], js = [];
+  let html = String(code || "").replace(/\r\n?/g, "\n");
+  html = html.replace(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi, (_m, body) => { css.push(dedent(body)); return ""; });
+  html = html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi, (m, attrs, body) => {
+    const type = /\btype\s*=\s*["']?([^"'\s>]+)/i.exec(attrs);
+    if (type && !JS_TYPE.test(type[1])) return m;  // JSON-LD, templates…: leave in the markup
+    const src = /\bsrc\s*=\s*["']?([^"'\s>]+)/i.exec(attrs);
+    if (src) js.push(`ll.loadScript(${JSON.stringify(src[1])});`);
+    if (body.trim()) js.push(dedent(body));
+    return "";
+  });
+  html = html.replace(/\n[ \t]*\n(?:[ \t]*\n)+/g, "\n\n").trim();
+  if (html && selector && extractSection(html, selector) === html) html = dedent(innerHtml(html));
+  return { html: html.trim() ? dedent(html) : "", css: css.filter(Boolean).join("\n\n"), js: js.filter(Boolean).join("\n\n") };
+}
+
+/** The reverse of splitCode: how a variation's html/css/js read in the single code box. */
+export function combineCode({ html = "", css = "", js = "" } = {}) {
+  const parts = [];
+  if (html.trim()) parts.push(html.trim());
+  if (css.trim()) parts.push(`<style>\n${css.trim()}\n</style>`);
+  if (js.trim()) parts.push(`<script>\n${js.trim()}\n</script>`);
+  return parts.join("\n\n");
+}

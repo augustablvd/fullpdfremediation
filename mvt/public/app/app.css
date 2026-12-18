@@ -215,3 +215,6 @@ details > summary { cursor: pointer; font-weight: 600; color: var(--muted); padd
 .seg-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .seg-toggle button { border: 0; background: transparent; color: var(--text); padding: 5px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }
 .seg-toggle button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+
+.help ul.tight { margin: 4px 0 0; padding-left: 18px; }
+.help ul.tight li { margin: 2px 0; }

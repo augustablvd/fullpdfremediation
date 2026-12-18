@@ -371,7 +371,7 @@
     out.push(cur);
     return out;
   }
-  function scopeSelector(sel, scope) {
+  function scopeSelector(sel, scope, css) {
     if (!scope || !sel) return sel;
     return splitSelectors(sel).map(function (part) {
       part = part.trim();
@@ -382,21 +382,46 @@
       var root = /^((?:html|body|:root)(?![\w-])[^\s>+~]*)\s+([^>+~].*)$/i.exec(part);
       if (root) return root[1] + " " + scope + " " + root[2];
       if (/^(html|body|:root)(?![\w-])[^\s>+~]*$/i.test(part)) return part;
+      // CSS only: ".hero h1" when the section itself is .hero matches inside it, and with the section as the first step.
+      var head = firstCompound(part);
+      if (css && head && !/^[>+~*]/.test(head) && !/::/.test(head)) return scope + " " + part + ", " + scope + ":is(" + head + ")" + part.slice(head.length);
       return scope + " " + part;
     }).join(", ");
+  }
+  function firstCompound(part) {
+    var depth = 0, quote = null;
+    for (var i = 0; i < part.length; i++) {
+      var c = part.charAt(i);
+      if (quote) { if (c === quote && part.charAt(i - 1) !== "\\") quote = null; }
+      else if (c === '"' || c === "'") quote = c;
+      else if (c === "(" || c === "[") depth++;
+      else if (c === ")" || c === "]") depth--;
+      else if (depth === 0 && /[\s>+~]/.test(c)) return part.slice(0, i);
+    }
+    return part;
   }
   function scopeRules(rules, scope) {
     for (var i = 0; i < rules.length; i++) {
       var r = rules[i];
       try {
-        if (r.selectorText != null && r.style) r.selectorText = scopeSelector(r.selectorText, scope);
+        if (r.selectorText != null && r.style) r.selectorText = scopeSelector(r.selectorText, scope, true);
         else if (r.cssRules && !/keyframes/i.test(r.constructor && r.constructor.name || "") && r.type !== 7) scopeRules(r.cssRules, scope);
       } catch (e) { log("could not scope CSS rule", e); }
     }
   }
 
+  function matches(el, sel) {
+    var fn = el.matches || el.msMatchesSelector || el.webkitMatchesSelector;
+    try { return !!fn && fn.call(el, sel); } catch (e) { return false; }
+  }
+  function textOutside(parent, child) {
+    for (var n = parent.firstChild; n; n = n.nextSibling) if (n !== child && n.nodeType === 3 && /\S/.test(n.nodeValue)) return true;
+    return false;
+  }
+  var INSERTS = { html: 1, insert_before: 1, insert_after: 1, prepend: 1, append: 1 };
   function applyChange(ch, scope) {
-    waitFor(scopeSelector(ch.selector, scope), function (el) {
+    var sel = scopeSelector(ch.selector, scope);
+    waitFor(sel, function (el) {
       if (el.__llApplied && el.__llApplied.indexOf(ch) !== -1) return;
       (el.__llApplied = el.__llApplied || []).push(ch);
       switch (ch.action) {
@@ -415,6 +440,12 @@
         case "prepend": el.insertAdjacentHTML("afterbegin", ch.value); break;
         case "append": el.insertAdjacentHTML("beforeend", ch.value); break;
       }
+      if (INSERTS[ch.action]) {
+        // Markup we just inserted may match the selector too; don't apply the change to it again,
+        // or it would keep inserting into its own output and freeze the page.
+        var again = document.querySelectorAll(sel);
+        for (var i = 0; i < again.length; i++) if (!again[i].__llApplied || again[i].__llApplied.indexOf(ch) === -1) (again[i].__llApplied = again[i].__llApplied || []).push(ch);
+      }
     });
   }
   // Replace the contents of every element matching `scope` with v.html. While the page is
@@ -429,7 +460,15 @@
     function swap(el) {
       if (el.__llHtml === v.id) return;
       el.__llHtml = v.id;
-      try { el.innerHTML = v.html; } catch (e) { log("section HTML error", e); }
+      try {
+        el.innerHTML = v.html;
+        // If the markup was the section itself (its wrapper tag pasted too), keep only its contents.
+        var kids = el.children;
+        if (kids.length === 1 && matches(kids[0], scope) && !textOutside(el, kids[0])) el.innerHTML = kids[0].innerHTML;
+        // Never swap a section that came from our own markup: that would nest forever and freeze the page.
+        var inner = el.querySelectorAll(scope);
+        for (var i = 0; i < inner.length; i++) inner[i].__llHtml = v.id;
+      } catch (e) { log("section HTML error", e); }
     }
     function start() {
       if (started) return;
@@ -450,11 +489,18 @@
       try { scopeRules(st.sheet.cssRules, scope); } catch (e) { log("could not scope CSS", e); }
     }
   }
+  function loadScript(src, cb) {
+    var s = document.createElement("script");
+    s.src = src; s.async = false;
+    if (cb) s.onload = cb;
+    (document.head || document.documentElement).appendChild(s);
+    return s;
+  }
   function runJs(code, exp, v, scope) {
     if (!code) return;
     var helpers = {
       waitFor: waitFor, onReady: onReady, track: track, experiment: exp, variation: v,
-      log: log, $: function (s) { return document.querySelector(s); },
+      log: log, loadScript: loadScript, $: function (s) { return document.querySelector(s); },
       $$: function (s) { return [].slice.call(document.querySelectorAll(s)); }
     };
     function run() {
