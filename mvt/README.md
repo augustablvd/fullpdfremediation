@@ -61,10 +61,11 @@ npm run demo -- --public-url https://<the-tunnel-url>
 ### Share the demo online (Render, nothing to install)
 
 1. Sign in at [render.com](https://render.com) with GitHub, then choose **New → Web Service** and pick this repository.
+   **Check the Branch field.** Render fills in the repository's default branch, which may not contain LiftLab. If it doesn't, the deploy fails with "Root directory mvt does not exist".
 2. Fill in:
    - **Branch:** the branch with LiftLab on it
    - **Root Directory:** `mvt`
-   - **Runtime:** Node
+   - **Runtime:** Node (if Render picks *Docker* because of the Dockerfile, either switch it to Node, or keep Docker and put the start command below in **Docker Command**)
    - **Build Command:** `npm ci`
    - **Start Command:** `node run-demo.js --host 0.0.0.0 --no-browser --reset`
    - **Instance type:** Free
