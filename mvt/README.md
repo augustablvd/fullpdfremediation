@@ -65,11 +65,11 @@ npm run demo -- --public-url https://<the-tunnel-url>
 2. Fill in:
    - **Branch:** the branch with LiftLab on it
    - **Root Directory:** `mvt`
-   - **Runtime:** Node (if Render picks *Docker* because of the Dockerfile, either switch it to Node, or keep Docker and put the start command below in **Docker Command**)
-   - **Build Command:** `npm ci`
-   - **Start Command:** `node run-demo.js --host 0.0.0.0 --no-browser --reset`
+   - **Runtime:** Render usually picks **Docker** because `mvt/` contains a Dockerfile. Either runtime works:
+     - **Docker:** set **Docker Command** (under Advanced, or Settings later) to `node run-demo.js --host 0.0.0.0 --no-browser --reset`. Without it the container runs the bare server with no demo data and no demo site.
+     - **Node:** Build Command `npm ci`, Start Command `node run-demo.js --host 0.0.0.0 --no-browser --reset`.
    - **Instance type:** Free
-3. Under **Environment Variables**, add `LIFTLAB_ADMIN_PASSWORD` (a password of your choice) and `NODE_VERSION` = `22`. Add `ANTHROPIC_API_KEY` only if you want the Claude features live, and only if you trust everyone you give the admin login to.
+3. Under **Environment Variables**, add `LIFTLAB_ADMIN_PASSWORD` (a password of your choice). With the Node runtime also add `NODE_VERSION` = `22`. Add `ANTHROPIC_API_KEY` only if you want the Claude features live, and only if you trust everyone you give the admin login to.
 4. Click **Create Web Service**. After a few minutes it's live at `https://<name>.onrender.com`, with the dashboard at `/` and the demo site at `/demo/`.
 
 Notes:
