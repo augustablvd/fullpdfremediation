@@ -14,6 +14,7 @@
  */
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import path from "node:path";
 import crypto from "node:crypto";
 import { parseArgs } from "node:util";
@@ -64,10 +65,27 @@ process.env.LIFTLAB_SERVE_DEMO = "1";
 // anyone signed in could use it to reach machines on your network.
 if (!isPublic) process.env.LIFTLAB_ALLOW_PRIVATE_FETCH ||= "1";
 
+// Answer at once with a "warming up" page while the demo data is built. On small cloud
+// instances seeding can take 20+ seconds, and a host like Render returns 502 Bad Gateway
+// if nothing is listening yet. The real app takes over the same socket when it's ready.
+const WARMING = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="refresh" content="3"><title>Starting LiftLab…</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.5 system-ui,sans-serif;background:#f7f9ff;color:#0f1a33}
+.b{text-align:center}.s{width:28px;height:28px;margin:0 auto 14px;border:3px solid #c9d6ff;border-top-color:#2457f5;border-radius:50%;animation:r 1s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}p{color:#55607a;margin:4px 0 0}</style></head>
+<body><div class="b"><div class="s"></div><strong>Starting the LiftLab demo…</strong><p>This page reloads by itself in a few seconds.</p></div></body></html>`;
+const warming = (req, res) => {
+  if (req.url === "/healthz") { res.writeHead(503, { "content-type": "text/plain" }); return res.end("starting"); }
+  res.writeHead(503, { "content-type": "text/html; charset=utf-8", "retry-after": "3", "cache-control": "no-store" });
+  res.end(WARMING);
+};
+const server = http.createServer(warming);
+await new Promise((resolve, reject) => { server.once("error", reject); server.listen(port, args.host, resolve); });
+
 // Imported after the environment is set so the settings pick it up.
 const { connect } = await import("./src/db.js");
 const { seed } = await import("./scripts/seed-demo.js");
-const { start } = await import("./src/server.js");
+const { createApp, initAdmin } = await import("./src/app.js");
 
 await connect();
 const key = await seed();
@@ -78,7 +96,10 @@ if (isPublic) {
   await db("users").where({ email: process.env.LIFTLAB_ADMIN_EMAIL.toLowerCase() })
     .update({ password_hash: hashPassword(process.env.LIFTLAB_ADMIN_PASSWORD) });
 }
-await start({ port, host: args.host, quiet: true });
+await initAdmin();
+const app = createApp();
+server.off("request", warming);
+server.on("request", app);
 
 const email = process.env.LIFTLAB_ADMIN_EMAIL;
 const password = process.env.LIFTLAB_ADMIN_PASSWORD;
