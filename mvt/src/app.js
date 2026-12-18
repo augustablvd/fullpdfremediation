@@ -87,13 +87,21 @@ export function createApp() {
   api.use((_req, _res, next) => next(new HttpError(404, "Not found")));
   app.use("/api", api);
 
-  app.use("/app/static", express.static(path.join(PUBLIC_DIR, "app"), { index: false }));
+  // Browsers must always check for a newer dashboard or demo file, so a deploy takes effect on
+  // the next page load (without this they may keep running a stale app.js for hours).
+  const revalidate = { setHeaders: (res) => res.set("Cache-Control", "no-cache") };
+  app.use("/app/static", express.static(path.join(PUBLIC_DIR, "app"), { index: false, ...revalidate }));
   const demoDir = path.join(ROOT_DIR, "demo");
   if (settings.serveDemo && fs.existsSync(demoDir)) {
     // A fake "client website" for demos, served from the same origin.
-    app.use("/demo", express.static(demoDir));
+    app.use("/demo", express.static(demoDir, revalidate));
   }
-  const dashboard = (_req, res) => res.set("Cache-Control", "no-cache").sendFile(path.join(PUBLIC_DIR, "app", "index.html"));
+  // index.html links its assets with a content hash (?v=…), so each deploy loads fresh files.
+  const appDir = path.join(PUBLIC_DIR, "app");
+  const assetVersion = (file) => crypto.createHash("sha1").update(fs.readFileSync(path.join(appDir, file))).digest("hex").slice(0, 10);
+  const indexHtml = fs.readFileSync(path.join(appDir, "index.html"), "utf8")
+    .replace(/\/app\/static\/(app\.(?:js|css))"/g, (_m, file) => `/app/static/${file}?v=${assetVersion(file)}"`);
+  const dashboard = (_req, res) => res.set("Cache-Control", "no-cache").type("html").send(indexHtml);
   app.get(["/", "/app", "/app/{*rest}"], dashboard);
 
   // eslint-disable-next-line no-unused-vars
