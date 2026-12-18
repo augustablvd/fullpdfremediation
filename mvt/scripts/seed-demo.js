@@ -185,8 +185,8 @@ export async function seed(siteKey = DEMO_KEY) {
     for (const v of [
       { key: "control", name: "Control (original)", is_control: true, weight: 34, changes: [] },
       { key: "b", name: "B: Savings headline", weight: 33, target: hero, changes: [headline] },
-      { key: "c", name: "C: Savings + bold green CTA", weight: 33, target: hero,
-        css: "#signup{background:#0b6b3a!important;color:#fff!important;font-size:19px;padding:15px 34px}",
+      { key: "c", name: "C: Savings + bold blue CTA", weight: 33, target: hero,
+        css: "#signup{background:#1f3bff!important;color:#fff!important;font-size:19px;padding:16px 36px}",
         changes: [headline, { selector: "#signup", action: "text", name: "", value: "see my price" }] },
     ]) await insert("variations", { ...v, experiment_id: abId, factor_levels: [] }, trx);
     const g1 = await insert("goals", { experiment_id: abId, name: "Clicked get a quote", type: "click", selector: "#signup", is_primary: true, url_rules: [] }, trx);
@@ -204,7 +204,7 @@ export async function seed(siteKey = DEMO_KEY) {
       url_rules: [{ type: "contains", value: "/pricing", include: true }], settings: {},
       factors: [
         { name: "Headline", levels: [{ name: "Original" }, { name: "Value-led", js: "ll.waitFor('h1', e => e.textContent = 'coverage that pays for itself');" }] },
-        { name: "CTA", levels: [{ name: "Original" }, { name: "Green", css: ".cta{background:#0b6b3a!important;color:#fff!important}" }] },
+        { name: "CTA", levels: [{ name: "Original" }, { name: "Blue", css: ".cta{background:#1f3bff!important;color:#fff!important}" }] },
         { name: "Social proof", levels: [{ name: "None" }, { name: "Logos bar", js: "ll.waitFor('.hero', e => e.insertAdjacentHTML('beforeend', '<p class=ll-logos>Trusted by 12 million neighbors</p>'));" }] },
       ],
     }, trx);

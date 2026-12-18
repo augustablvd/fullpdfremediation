@@ -701,7 +701,7 @@ const CODE_PLACEHOLDER = `<h1>New headline</h1>
 <a class="btn" href="/quote">Get a quote</a>
 
 <style>
-  h1 { color: #0b6b3a; }
+  h1 { color: #1f3bff; }
 </style>
 
 <script>

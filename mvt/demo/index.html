@@ -47,26 +47,27 @@
   <main>
     <section class="hero wrap" data-compid="YAllstateHero-7b2e9d41">
       <div class="hero-art" aria-hidden="true">
-        <svg viewBox="0 0 800 520" preserveAspectRatio="xMidYMid slice">
+        <svg viewBox="0 0 800 520" preserveAspectRatio="xMidYMax slice">
           <defs>
-            <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fdf6ee"/><stop offset="1" stop-color="#f3e6d6"/></linearGradient>
+            <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#3d56ff" stroke-width="2"/></pattern>
           </defs>
-          <rect width="800" height="520" fill="url(#sky)"/>
-          <rect x="430" y="40" width="300" height="260" rx="6" fill="#fffaf3" stroke="#eadcc8" stroke-width="6"/>
-          <line x1="580" y1="40" x2="580" y2="300" stroke="#eadcc8" stroke-width="6"/>
-          <line x1="430" y1="170" x2="730" y2="170" stroke="#eadcc8" stroke-width="6"/>
-          <rect x="0" y="380" width="800" height="140" fill="#e9d6bd"/>
+          <rect width="800" height="520" fill="#1f3bff"/>
+          <rect width="800" height="520" fill="url(#grid)"/>
+          <!-- sun -->
+          <circle cx="700" cy="235" r="44" fill="#ffe14a" stroke="#0a0a0a" stroke-width="6"/>
+          <!-- ground -->
+          <rect x="-6" y="392" width="812" height="140" fill="#0a0a0a"/>
           <!-- house -->
-          <path d="M470 380V285l85-70 85 70v95z" fill="#16794a"/>
-          <path d="M455 292l100-84 100 84" fill="none" stroke="#0e5c37" stroke-width="14" stroke-linejoin="round"/>
-          <rect x="535" y="320" width="40" height="60" rx="3" fill="#f6c98b"/>
-          <rect x="490" y="300" width="30" height="28" rx="3" fill="#fff4dc"/>
-          <rect x="590" y="300" width="30" height="28" rx="3" fill="#fff4dc"/>
+          <path d="M470 392V282l90-76 90 76v110z" fill="#ffffff" stroke="#0a0a0a" stroke-width="8" stroke-linejoin="miter"/>
+          <path d="M448 296l112-96 112 96" fill="none" stroke="#0a0a0a" stroke-width="16" stroke-linejoin="miter"/>
+          <rect x="538" y="326" width="44" height="66" fill="#ffe14a" stroke="#0a0a0a" stroke-width="6"/>
+          <rect x="490" y="300" width="34" height="30" fill="#dfe5ff" stroke="#0a0a0a" stroke-width="6"/>
+          <rect x="596" y="300" width="34" height="30" fill="#dfe5ff" stroke="#0a0a0a" stroke-width="6"/>
           <!-- car -->
-          <path d="M620 430h150a14 14 0 0 0 14-14v-18a12 12 0 0 0-9-12l-32-8-26-30a18 18 0 0 0-14-6h-58a18 18 0 0 0-15 8l-20 30-10 3a12 12 0 0 0-9 12v21a14 14 0 0 0 14 14z" fill="#e8735e"/>
-          <path d="M650 360h48l20 24h-84z" fill="#fff4dc"/>
-          <circle cx="652" cy="432" r="18" fill="#2b2b2b"/><circle cx="652" cy="432" r="7" fill="#ddd"/>
-          <circle cx="748" cy="432" r="18" fill="#2b2b2b"/><circle cx="748" cy="432" r="7" fill="#ddd"/>
+          <path d="M612 440h170v-46l-40-12-30-34h-70l-26 34-14 4z" fill="#ffe14a" stroke="#0a0a0a" stroke-width="7" stroke-linejoin="miter"/>
+          <path d="M648 362h52l22 26h-92z" fill="#dfe5ff" stroke="#0a0a0a" stroke-width="5"/>
+          <circle cx="652" cy="442" r="20" fill="#0a0a0a" stroke="#ffffff" stroke-width="4"/><circle cx="652" cy="442" r="6" fill="#ffffff"/>
+          <circle cx="748" cy="442" r="20" fill="#0a0a0a" stroke="#ffffff" stroke-width="4"/><circle cx="748" cy="442" r="6" fill="#ffffff"/>
         </svg>
       </div>
       <div class="hero-card">
