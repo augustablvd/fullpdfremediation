@@ -181,13 +181,25 @@ export async function seed(siteKey = DEMO_KEY) {
       },
     }, trx);
     const hero = "YAllstateHero-7b2e9d41"; // the hero's data-compid on demo/index.html
-    const headline = { selector: "#headline", action: "text", name: "", value: "see how much you could save in 5 minutes" };
+    const headline = `<script>
+  ll.find("#headline").textContent = "see how much you could save in 5 minutes";
+</script>`;
     for (const v of [
       { key: "control", name: "Control (original)", is_control: true, weight: 34, changes: [] },
-      { key: "b", name: "B: Savings headline", weight: 33, target: hero, changes: [headline] },
-      { key: "c", name: "C: Savings + bold blue CTA", weight: 33, target: hero,
-        css: "#signup{background:#1f3bff!important;color:#fff!important;font-size:19px;padding:16px 36px}",
-        changes: [headline, { selector: "#signup", action: "text", name: "", value: "see my price" }] },
+      { key: "b", name: "B: Savings headline", weight: 33, target: hero, changes: [], code: headline },
+      { key: "c", name: "C: Savings + bold blue CTA", weight: 33, target: hero, changes: [], code: `<style>
+  #signup {
+    background: #2457f5 !important;
+    color: #fff !important;
+    font-size: 19px;
+    padding: 17px 36px;
+  }
+</style>
+
+<script>
+  ll.find("#headline").textContent = "see how much you could save in 5 minutes";
+  ll.find("#signup").textContent = "see my price";
+</script>` },
     ]) await insert("variations", { ...v, experiment_id: abId, factor_levels: [] }, trx);
     const g1 = await insert("goals", { experiment_id: abId, name: "Clicked get a quote", type: "click", selector: "#signup", is_primary: true, url_rules: [] }, trx);
     await insert("goals", { experiment_id: abId, name: "Clicked insurance & more", type: "click", selector: "nav a.pricing", url_rules: [] }, trx);

@@ -1,8 +1,8 @@
 import { Router } from "express";
 import { db, fromRow, insert, now, toRow, update } from "../db.js";
 import { arr, bad, clamp, has, intParam, numField, obj, reqStr, str } from "../http.js";
-import { experimentDict, goalDict, loadExperiment, loadGoal, loadSite, loadVariation, siteSettings, variationDict } from "../models.js";
-import { splitCode, targetSelector } from "../targeting.js";
+import { experimentDict, goalDict, loadExperiment, loadGoal, loadSite, loadVariation, variationDict } from "../models.js";
+import { splitCode } from "../targeting.js";
 import { audit, auth, requireRole } from "../security.js";
 import { invalidate, makePreviewToken } from "../snippet.js";
 import { CHANGE_ACTIONS } from "../ai.js";
@@ -310,19 +310,19 @@ router.patch("/variations/:id", requireRole("editor"), async (req, res) => {
   if (has(b, "target") && b.target !== null) data.target = str(b, "target").trim().slice(0, 500);
   if (has(b, "html") && b.html !== null) data.html = str(b, "html");
   if (has(b, "code") && b.code !== null) {
-    // One code block (HTML + <style> + <script>), as in Adobe Target: split into the parts the runtime applies.
-    const rawTarget = data.target ?? v.target ?? "";
-    const fallback = (exp.variations.find((x) => x.id !== v.id && x.target) || {}).target || "";
-    const site = await loadSite(exp.site_id);
-    const parts = splitCode(str(b, "code"), targetSelector(rawTarget || fallback, siteSettings(site).targetAttribute));
-    Object.assign(data, parts);
+    // One code block (HTML + <style> + <script>), as in Adobe Target. Stored exactly as typed;
+    // the browser parses it when the variation runs. It replaces any older separate html/css/js.
+    data.code = str(b, "code");
+    if (data.code.length > 400000) throw bad("Code is limited to 400 KB");
+    data.html = ""; data.css = ""; data.js = "";
   }
-  const html = data.html ?? v.html ?? "";
+  const code = data.code ?? v.code ?? "";
+  const html = code ? splitCode(code).html : data.html ?? v.html ?? "";
   if (html.trim()) {
     if (html.length > 200000) throw bad("Section HTML is limited to 200 KB");
     const target = data.target ?? v.target ?? "";
     const shared = exp.variations.some((x) => x.id !== v.id && x.target);
-    if (!target && !shared) throw bad("Section HTML replaces the target section, so set a Target section first");
+    if (!target && !shared) throw bad("HTML replaces the target section, so set a Target section first (or use only <style> and <script>)");
   }
   if (has(b, "weight") && b.weight !== null) data.weight = Math.max(0, numField(b, "weight"));
   if (has(b, "changes") && b.changes !== null) data.changes = validateChanges(arr(b, "changes"));

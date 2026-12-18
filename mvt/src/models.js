@@ -77,7 +77,7 @@ export function variationDict(v) {
   return {
     id: v.id, experiment_id: v.experiment_id, key: v.key, name: v.name, description: v.description || "",
     is_control: !!v.is_control, weight: v.weight, css: v.css || "", js: v.js || "", redirect_url: v.redirect_url || "",
-    target: v.target || "", html: v.html || "", changes: v.changes || [], factor_levels: v.factor_levels || [], ai_generated: !!v.ai_generated,
+    target: v.target || "", html: v.html || "", code: v.code || "", changes: v.changes || [], factor_levels: v.factor_levels || [], ai_generated: !!v.ai_generated,
     approved: !!v.approved,
   };
 }

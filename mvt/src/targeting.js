@@ -91,7 +91,7 @@ const JS_TYPE = /^\s*(?:text\/javascript|application\/javascript|module)?\s*$/i;
  */
 export function splitCode(code, selector = "") {
   const css = [], js = [];
-  let html = String(code || "").replace(/\r\n?/g, "\n");
+  let html = String(code || "").replace(/\r\n?/g, "\n").replace(/<!--[\s\S]*?-->/g, "");
   html = html.replace(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi, (_m, body) => { css.push(dedent(body)); return ""; });
   html = html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi, (m, attrs, body) => {
     const type = /\btype\s*=\s*["']?([^"'\s>]+)/i.exec(attrs);

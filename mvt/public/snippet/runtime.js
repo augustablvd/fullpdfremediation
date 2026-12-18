@@ -464,7 +464,11 @@
         el.innerHTML = v.html;
         // If the markup was the section itself (its wrapper tag pasted too), keep only its contents.
         var kids = el.children;
-        if (kids.length === 1 && matches(kids[0], scope) && !textOutside(el, kids[0])) el.innerHTML = kids[0].innerHTML;
+        if (kids.length === 1 && matches(kids[0], scope) && !textOutside(el, kids[0])) {
+          var wrap = kids[0];
+          for (var a = 0; a < wrap.attributes.length; a++) el.setAttribute(wrap.attributes[a].name, wrap.attributes[a].value);
+          el.innerHTML = wrap.innerHTML;
+        }
         // Never swap a section that came from our own markup: that would nest forever and freeze the page.
         var inner = el.querySelectorAll(scope);
         for (var i = 0; i < inner.length; i++) inner[i].__llHtml = v.id;
@@ -492,7 +496,7 @@
   function loadScript(src, cb) {
     var s = document.createElement("script");
     s.src = src; s.async = false;
-    if (cb) s.onload = cb;
+    if (cb) { s.onload = cb; s.onerror = function () { log("could not load", src); cb(); }; }
     (document.head || document.documentElement).appendChild(s);
     return s;
   }
@@ -504,7 +508,7 @@
       $$: function (s) { return [].slice.call(document.querySelectorAll(s)); }
     };
     function run() {
-      try { new Function("ll", code)(helpers); }
+      try { if (typeof code === "function") code(helpers); else new Function("ll", code)(helpers); }
       catch (e) { log("variation JS error in", exp.name, v.name, e); }
     }
     if (!scope) return onReady(run);
@@ -520,6 +524,55 @@
       run();
     }, 30000);
   }
+  // ---------------------------------------------------------- code block --
+  // A variation's single code box (HTML + <style> + <script>), parsed by the browser itself
+  // so comments, strings, SVG and templates are handled exactly as on a normal page.
+  var JS_TYPES = /^(?:|text\/javascript|application\/javascript|module)$/i;
+  function parseCode(code) {
+    var t = document.createElement("template");
+    t.innerHTML = code;
+    var frag = t.content || t, css = [], scripts = [], n, next, i;
+    for (n = frag.firstChild; n; n = next) {  // top-level <style> blocks are scoped to the section
+      next = n.nextSibling;
+      if (n.nodeType === 1 && n.tagName === "STYLE") {
+        var media = n.getAttribute("media");
+        css.push(media ? "@media " + media + "{" + n.textContent + "}" : n.textContent);
+        frag.removeChild(n);
+      }
+    }
+    var found = frag.querySelectorAll("script");  // scripts anywhere in the markup run after it is in place
+    for (i = 0; i < found.length; i++) {
+      var s = found[i];
+      if (!JS_TYPES.test((s.getAttribute("type") || "").trim())) continue;  // JSON-LD, templates…
+      scripts.push({ src: s.getAttribute("src") || "", code: s.textContent });
+      s.parentNode.removeChild(s);
+    }
+    var holder = document.createElement("div");
+    holder.appendChild(frag.cloneNode(true));
+    var markup = /\S/.test(holder.textContent) || holder.querySelector("*") ? holder.innerHTML : "";
+    return { css: css.join("\n"), scripts: scripts, markup: markup };
+  }
+  function applyCode(exp, v, scope) {
+    var parts;
+    try { parts = parseCode(v.code); } catch (e) { log("could not read variation code", e); return; }
+    injectCss("ll-v-" + v.id, parts.css, scope);
+    function runAll() {
+      (v.changes || []).forEach(function (ch) { applyChange(ch, scope); });
+      if (!parts.scripts.length) return;
+      runJs(function (ll) {
+        (function next(i) {
+          if (i >= parts.scripts.length) return;
+          var s = parts.scripts[i];
+          if (s.src) return loadScript(s.src, function () { next(i + 1); });  // keep page order
+          try { new Function("ll", s.code)(ll); } catch (e) { log("variation script error in", exp.name, v.name, e); }
+          next(i + 1);
+        })(0);
+      }, exp, v, scope);
+    }
+    if (scope && parts.markup) replaceSection({ id: v.id, html: parts.markup }, scope, runAll);
+    else runAll();
+  }
+
   function mergeQuery(target) {
     try {
       var t = new URL(target, loc.href), cur = new URL(loc.href);
@@ -587,11 +640,14 @@
     }
     var scope = v.target || "";
     injectCss("ll-g-" + exp.id, exp.globalCss);
-    injectCss("ll-v-" + v.id, v.css, scope);
-    if (scope && v.html) {
-      // Swap in the section's new markup first; changes and JS then apply to it.
+    if (v.code) {
+      applyCode(exp, v, scope);
+    } else if (scope && v.html) {
+      // Older variations with separate html/css/js. Swap in the section's new markup first; changes and JS then apply to it.
+      injectCss("ll-v-" + v.id, v.css, scope);
       replaceSection(v, scope, function () { (v.changes || []).forEach(function (ch) { applyChange(ch, scope); }); runJs(v.js, exp, v, scope); });
     } else {
+      injectCss("ll-v-" + v.id, v.css, scope);
       (v.changes || []).forEach(function (ch) { applyChange(ch, scope); });
       runJs(v.js, exp, v, scope);
     }

@@ -152,6 +152,9 @@ async function createSchema(k) {
   };
   await addColumn("variations", "target", (t) => t.text("target").defaultTo(""));
   await addColumn("variations", "html", (t) => t.text("html").defaultTo(""));
+  // The single code box (HTML + <style> + <script>), stored exactly as typed. When set it
+  // replaces html/css/js; the browser parses it when the variation is applied.
+  await addColumn("variations", "code", (t) => t.text("code").defaultTo(""));
   await make("goals", (t) => {
     t.increments("id");
     t.integer("experiment_id").references("experiments.id").onDelete("CASCADE").index();

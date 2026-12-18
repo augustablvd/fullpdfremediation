@@ -710,6 +710,7 @@ const CODE_PLACEHOLDER = `<h1>New headline</h1>
 
 // The single code box shows a variation's html, css and js as one block (split again on save).
 function variationCode(v) {
+  if (v.code) return v.code;  // saved exactly as typed
   const parts = [];
   if ((v.html || "").trim()) parts.push(v.html.trim());
   if ((v.css || "").trim()) parts.push(`<style>\n${v.css.trim()}\n</style>`);
@@ -753,8 +754,9 @@ function variationCard(exp, v) {
         <textarea name="code" class="code" spellcheck="false" style="min-height:${variationCode(v) ? 260 : 120}px" placeholder="${esc(CODE_PLACEHOLDER)}">${esc(variationCode(v))}</textarea>
         <div class="help">One block, like Adobe Target: HTML, plus any <code>&lt;style&gt;</code> and <code>&lt;script&gt;</code> tags.
           <ul class="tight">
-            <li><b>HTML</b> replaces everything inside the target section. Paste just its contents or the whole section: the section's own tag and <code>${esc(targetAttr(exp))}</code> stay on the page. No HTML means the original markup stays.</li>
+            <li><b>HTML</b> replaces everything inside the target section. Paste just its contents or the whole section (attributes you change on the section's own tag, like <code>class</code>, are applied). No HTML means the original markup stays.</li>
             <li><b>&lt;style&gt;</b> only affects the target section.</li>
+            <li>Your code is saved exactly as you typed it.</li>
             <li><b>&lt;script&gt;</b> runs after the HTML is in place. <code>ll.target</code> is the section, <code>ll.find(sel)</code> / <code>ll.findAll(sel)</code> search inside it, and <code>ll.track(name)</code> records an event. <code>&lt;script src="…"&gt;</code> loads that file.</li>
             <li>Replacing the HTML removes anything the site's own scripts attached to the old markup (sliders, menus, form handlers). Re-attach that behavior in a <code>&lt;script&gt;</code>, or leave the HTML out and change the section with script only.</li>
           </ul></div>
@@ -778,9 +780,7 @@ function bindVariationCards(exp) {
     }
     if (!d.is_control) delete d.is_control;
     await guarded(e.submitter, async () => {
-      const saved = await PATCH(`/api/variations/${f.dataset.varform}`, d);
-      // Show the code as it will run (e.g. a pasted section wrapper is unwrapped).
-      if (f.elements.code && !d.is_control) f.elements.code.value = variationCode(saved);
+      await PATCH(`/api/variations/${f.dataset.varform}`, d);
       toast("Variation saved");
       if (d.is_control) route();
     });

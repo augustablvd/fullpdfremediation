@@ -103,7 +103,9 @@ router.post("/experiments/:id/ai/generate", requireRole("editor"), uploads, asyn
     notices.push(...n);
   }
 
-  const existingCode = target ? { css: target.css, js: target.js, changes: target.changes, html: target.html } : null;
+  const existingCode = target
+    ? (target.code ? { code: target.code, changes: target.changes } : { css: target.css, js: target.js, changes: target.changes, html: target.html })
+    : null;
 
   let out;
   try {
@@ -119,7 +121,7 @@ router.post("/experiments/:id/ai/generate", requireRole("editor"), uploads, asyn
   const changes = (out.changes || []).filter((c) => c && c.selector && c.action);
   const values = {
     css: out.css || "", js: out.js || "", changes, description: out.summary || "", ai_generated: true, approved: false,
-    target: targetRaw, html: sectionSelector ? out.html || "" : "",
+    target: targetRaw, html: sectionSelector ? out.html || "" : "", code: "",
   };
   const genId = await db.transaction(async (trx) => {
     let varId;
@@ -170,6 +172,8 @@ router.post("/experiments/:id/case-study", requireRole("editor"), async (req, re
     v.changes_count = (v.changes || []).length;
     delete v.js;
     delete v.css;
+    delete v.html;
+    delete v.code;
     delete v.changes;
   }
   const clicks = await clickReport(exp);

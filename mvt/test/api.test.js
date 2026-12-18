@@ -315,30 +315,34 @@ test("section targeting: per-variation target, shared fallback, AI sees only the
   assert.equal(captured.targetSelector, '[data-section="AllstateSnippet-a39867e0"]');
 });
 
-test("one code block: split into html, css and js; a pasted section wrapper is unwrapped", async () => {
-  const { exp } = await setupExperiment();
+test("one code block: saved exactly as typed, ships in the payload, markup needs a target", async () => {
+  const { site, exp } = await setupExperiment();
   const b = exp.variations[1];
-  const code = `<section class="hero" data-compid="hero-1">
+  const code = `<!-- hero test -->
+<section class="hero big" data-compid="hero-1">
   <h2>New hero</h2>
   <button id="go">Go</button>
 </section>
-<style>h2 { color: red; }</style>
+<style media="(min-width: 600px)">h2 { color: red; }</style>
 <script src="https://cdn.example.test/lib.js"></script>
 <script>
+  // <script>-looking text in comments and strings must survive: '<style>b{}</style>'
   ll.find("#go").onclick = () => ll.track("go");
 </script>`;
   let r = await client.patch(`/api/variations/${b.id}`, { code });
   assert.equal(r.status, 400, "markup still needs a target section");
   r = await client.patch(`/api/variations/${b.id}`, { target: "hero-1", code });
   assert.equal(r.status, 200, r.text);
-  assert.equal(r.json.html, '<h2>New hero</h2>\n<button id="go">Go</button>');
-  assert.equal(r.json.css, "h2 { color: red; }");
-  assert.equal(r.json.js, 'll.loadScript("https://cdn.example.test/lib.js");\n\nll.find("#go").onclick = () => ll.track("go");');
-  // Script-only code keeps the original markup.
-  r = await client.patch(`/api/variations/${b.id}`, { code: "<script>ll.target.hidden = true;</script>" });
-  assert.equal(r.json.html, "");
-  assert.equal(r.json.css, "");
-  assert.equal(r.json.js, "ll.target.hidden = true;");
+  assert.equal(r.json.code, code, "nothing is stripped or reordered");
+  assert.equal(r.json.html + r.json.css + r.json.js, "", "replaces older separate fields");
+  await client.post(`/api/experiments/${exp.id}/goals`, { name: "CTA", type: "click", selector: ".cta" });
+  await client.post(`/api/experiments/${exp.id}/start`);
+  await client.post(`/api/sites/${site.id}/activate`, { active: true });
+  const js = (await client.get(`/s/${site.site_key}.js`)).text;
+  assert.ok(js.includes("hero test"), "code ships to the snippet");
+  // Style/script only (comments don't count as markup): no target needed.
+  r = await client.patch(`/api/variations/${b.id}`, { target: "", code: "<style>p{}</style><!-- <p>x</p> -->" });
+  assert.equal(r.status, 200, r.text);
 });
 
 test("section HTML: needs a target, ships in the payload, loads from the live page", async () => {
