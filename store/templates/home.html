@@ -3,7 +3,7 @@
 <p>Yours to keep: download the files, play offline, and download again any time.</p>
 <ul class="grid">{% for x in games %}<li class="card">
 {% if x.cover %}<img src="{{ url_for('static', filename=x.cover) }}" alt="">{% else %}<div class="cover" aria-hidden="true">{{ x.title[0] }}</div>{% endif %}
-<h2>{{ x.title }}</h2><p>{{ x.blurb }}</p><p class="tags">{{ x.tags|join(" · ") }}</p>
+<h2>{{ x.title }}</h2><p>{{ x.blurb }}</p><p class="tags">{{ x.tags|join(" · ") }}</p>{% if x.content_note %}<p class="tags">Content note: {{ x.content_note }}</p>{% endif %}
 <div class="row"><strong>{{ x.price_cents|money }}</strong>
 {% if not x.ready %}<span class="quiet">Coming soon</span>
 {% elif x.slug in cart %}<a href="{{ url_for('cart') }}">In your cart</a>

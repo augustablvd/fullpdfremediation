@@ -1,41 +1,108 @@
-"""Payment providers. To add one, build its checkout URL here and add a webhook in app.py."""
-import hashlib
-import hmac
+"""PayPal Orders v2 client. Uses only the standard library."""
+import base64
+import json
+import urllib.error
+import urllib.request
 from decimal import Decimal, InvalidOperation
-from urllib.parse import urlencode
 
-USD = "840"
-PERIOD_DAYS = "30"  # CCBill requires a period even for one-time charges; it never rebills.
-
-
-def _md5(text):
-    # MD5 is what CCBill's API specifies, not a choice made here.
-    return hashlib.md5(text.encode()).hexdigest()
+HOSTS = {"sandbox": "https://api-m.sandbox.paypal.com", "live": "https://api-m.paypal.com"}
+SIGNATURE_HEADERS = {
+    "auth_algo": "PAYPAL-AUTH-ALGO", "cert_url": "PAYPAL-CERT-URL",
+    "transmission_id": "PAYPAL-TRANSMISSION-ID", "transmission_sig": "PAYPAL-TRANSMISSION-SIG",
+    "transmission_time": "PAYPAL-TRANSMISSION-TIME",
+}
 
 
-def ccbill_checkout_url(cfg, order_ref, total_cents):
-    price = f"{total_cents // 100}.{total_cents % 100:02d}"
-    query = urlencode({
-        "clientSubacc": cfg["CCBILL_SUBACC"],
-        "initialPrice": price,
-        "initialPeriod": PERIOD_DAYS,
-        "currencyCode": USD,
-        "formDigest": _md5(price + PERIOD_DAYS + USD + cfg["CCBILL_SALT"]),
-        "X-order": order_ref,
-    })
-    return f"https://api.ccbill.com/wap-frontflex/flexforms/{cfg['CCBILL_FLEX_ID']}?{query}"
+class PayPalError(Exception):
+    def __init__(self, message, issue=""):
+        super().__init__(message)
+        self.issue = issue
 
 
-def ccbill_sale_is_genuine(data, salt):
-    """Check the digest CCBill sends for an approved dynamic-price sale."""
-    subscription = str(data.get("subscriptionId", ""))
-    sent = str(data.get("dynamicPricingValidationDigest", "")).lower()
-    expected = _md5(subscription + "1" + salt)
-    return bool(subscription) and hmac.compare_digest(sent.encode(), expected.encode())
+def dollars(cents):
+    return {"currency_code": "USD", "value": f"{cents // 100}.{cents % 100:02d}"}
 
 
-def to_cents(value):
+def to_cents(money):
+    """Cents for a USD PayPal amount; None for anything else."""
     try:
-        return int((Decimal(str(value)) * 100).to_integral_value())
-    except (InvalidOperation, ValueError, OverflowError):
+        if money["currency_code"] != "USD":
+            return None
+        return int(Decimal(money["value"]) * 100)
+    except (KeyError, TypeError, ValueError, InvalidOperation, OverflowError):
         return None
+
+
+class PayPal:
+    def __init__(self, env, client_id, secret, webhook_id):
+        self.host, self.client_id, self.secret = HOSTS[env], client_id, secret
+        self.webhook_id = webhook_id
+
+    def _send(self, method, path, body, headers):
+        req = urllib.request.Request(self.host + path, data=body, method=method, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                return json.loads(resp.read())
+        except urllib.error.HTTPError as err:
+            try:
+                issue = json.loads(err.read())["details"][0]["issue"]
+            except (ValueError, KeyError, IndexError, TypeError):
+                issue = ""
+            raise PayPalError(f"PayPal {path}: HTTP {err.code} {issue}", issue) from err
+        except (OSError, ValueError) as err:
+            raise PayPalError(f"PayPal {path}: {err}") from err
+
+    def _api(self, method, path, body=None, request_id=None):
+        login = base64.b64encode(f"{self.client_id}:{self.secret}".encode()).decode()
+        token = self._send("POST", "/v1/oauth2/token", b"grant_type=client_credentials", {
+            "Authorization": "Basic " + login,
+            "Content-Type": "application/x-www-form-urlencoded"})["access_token"]
+        headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json",
+                   "Prefer": "return=representation"}
+        if request_id:
+            headers["PayPal-Request-Id"] = request_id  # makes retries safe
+        return self._send(method, path, body, headers)
+
+    def create_order(self, ref, games, total_cents, store_name, return_url, cancel_url):
+        """Returns (PayPal order id, URL to send the buyer to)."""
+        order = self._api("POST", "/v2/checkout/orders", json.dumps({
+            "intent": "CAPTURE",
+            "purchase_units": [{
+                "custom_id": ref,
+                "amount": {**dollars(total_cents), "breakdown": {"item_total": dollars(total_cents)}},
+                "items": [{"name": x["title"][:127], "quantity": "1", "category": "DIGITAL_GOODS",
+                           "unit_amount": dollars(x["price_cents"])} for x in games],
+            }],
+            "payment_source": {"paypal": {"experience_context": {
+                "brand_name": store_name[:127], "shipping_preference": "NO_SHIPPING",
+                "user_action": "PAY_NOW", "payment_method_preference": "IMMEDIATE_PAYMENT_REQUIRED",
+                "return_url": return_url, "cancel_url": cancel_url}}},
+        }).encode(), "create-" + ref)
+        for link in order.get("links", []):
+            if link.get("rel") in ("payer-action", "approve"):
+                return order["id"], link["href"]
+        raise PayPalError("PayPal order has no approval link")
+
+    def capture(self, paypal_id, ref):
+        """Take the approved payment. Returns PayPal's capture record, or None."""
+        path = f"/v2/checkout/orders/{paypal_id}"
+        try:
+            order = self._api("POST", path + "/capture", b"{}", "capture-" + ref)
+        except PayPalError as err:
+            if err.issue != "ORDER_ALREADY_CAPTURED":
+                raise
+            order = self._api("GET", path)
+        try:
+            return order["purchase_units"][0]["payments"]["captures"][0]
+        except (KeyError, IndexError):
+            return None
+
+    def webhook_is_genuine(self, headers, raw_body):
+        fields = {k: headers.get(h, "") for k, h in SIGNATURE_HEADERS.items()}
+        if not self.webhook_id or not all(fields.values()):
+            return False
+        fields["webhook_id"] = self.webhook_id
+        # PayPal needs the event exactly as sent, so splice in the raw bytes.
+        body = json.dumps(fields)[:-1].encode() + b', "webhook_event": ' + raw_body + b"}"
+        reply = self._api("POST", "/v1/notifications/verify-webhook-signature", body)
+        return reply.get("verification_status") == "SUCCESS"

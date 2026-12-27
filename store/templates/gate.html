@@ -1,7 +1,0 @@
-{% extends "base.html" %}{% block nav %}{% endblock %}
-{% block main %}<section class="panel">
-<h1>Adults only</h1>
-<p>This store sells games with explicit sexual content. You must be at least 18, and an adult where you live, to enter.</p>
-<form method="post" action="{{ url_for('enter') }}"><input type="hidden" name="next" value="{{ next }}">
-<button>I am 18 or older</button> <a class="quiet" href="https://www.google.com">Leave</a></form>
-</section>{% endblock %}

@@ -1,5 +1,4 @@
 """A small store for downloadable games: cart, one-time payment, permanent downloads."""
-import hmac
 import json
 import os
 import re
@@ -19,12 +18,13 @@ import payments
 HERE = Path(__file__).parent
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS orders (
-    ref TEXT PRIMARY KEY,              -- shared with the payment processor
+    ref TEXT PRIMARY KEY,              -- shared with PayPal as custom_id
     token TEXT UNIQUE NOT NULL,        -- secret: whoever has it can download
     email TEXT NOT NULL,
     total_cents INTEGER NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending',  -- pending, paid, revoked
-    transaction_id TEXT UNIQUE,
+    paypal_id TEXT UNIQUE,             -- PayPal's order id
+    transaction_id TEXT UNIQUE,        -- PayPal's capture id
     created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS orders_email ON orders(email);
@@ -39,10 +39,10 @@ CREATE TABLE IF NOT EXISTS resend_log (email TEXT PRIMARY KEY, sent_at INTEGER N
 """
 DEFAULTS = {
     "SECRET_KEY": "", "BASE_URL": "http://localhost:5000", "PAYMENT_PROVIDER": "",
-    "STORE_NAME": "My Game Store", "SUPPORT_EMAIL": "", "MIN_ORDER_CENTS": "295",
+    "STORE_NAME": "My Game Store", "SUPPORT_EMAIL": "",
     "DATABASE": str(HERE / "store.db"), "GAMES_DIR": str(HERE / "private_games"),
     "CATALOG": str(HERE / "games.json"),
-    "CCBILL_FLEX_ID": "", "CCBILL_SUBACC": "0000", "CCBILL_SALT": "", "CCBILL_WEBHOOK_KEY": "",
+    "PAYPAL_CLIENT_ID": "", "PAYPAL_SECRET": "", "PAYPAL_WEBHOOK_ID": "",
     "SMTP_HOST": "", "SMTP_PORT": "587", "SMTP_USER": "", "SMTP_PASSWORD": "", "MAIL_FROM": "",
 }
 
@@ -60,12 +60,14 @@ def load_catalog(cfg):
 
 
 def check_config(cfg):
-    if cfg["PAYMENT_PROVIDER"] not in ("test", "ccbill"):
-        raise RuntimeError("Set PAYMENT_PROVIDER to 'test' or 'ccbill'")
+    provider = cfg["PAYMENT_PROVIDER"]
+    if provider not in ("test", "sandbox", "live"):
+        raise RuntimeError("Set PAYMENT_PROVIDER to 'test', 'sandbox' or 'live'")
     needed = ["SECRET_KEY"]
-    if cfg["PAYMENT_PROVIDER"] == "ccbill":
-        needed += ["CCBILL_FLEX_ID", "CCBILL_SALT", "CCBILL_WEBHOOK_KEY",
-                   "SMTP_HOST", "MAIL_FROM", "SUPPORT_EMAIL"]
+    if provider != "test":
+        needed += ["PAYPAL_CLIENT_ID", "PAYPAL_SECRET"]
+    if provider == "live":
+        needed += ["PAYPAL_WEBHOOK_ID", "SMTP_HOST", "MAIL_FROM", "SUPPORT_EMAIL"]
         if not cfg["BASE_URL"].startswith("https://"):
             raise RuntimeError("BASE_URL must be https:// for live sales")
     missing = [k for k in needed if not cfg[k]]
@@ -104,8 +106,12 @@ def send_mail(to, subject, body):
     threading.Thread(target=deliver).start()
 
 
+def full_url(endpoint, **values):
+    return current_app.config["BASE_URL"].rstrip("/") + url_for(endpoint, **values)
+
+
 def library_link(token):
-    return current_app.config["BASE_URL"].rstrip("/") + url_for("library", token=token)
+    return full_url("library", token=token)
 
 
 def mark_paid(order, transaction_id):
@@ -115,11 +121,22 @@ def mark_paid(order, transaction_id):
             "UPDATE orders SET status='paid', transaction_id=? WHERE ref=? AND status='pending'",
             (transaction_id, order["ref"])).rowcount
     if changed:
-        # Deliberately discreet: inbox previews show the subject and first line.
         send_mail(order["email"], "Your order is ready",
                   "Thanks for your order. Your downloads are here:\n\n"
                   f"{library_link(order['token'])}\n\n"
                   "Keep this private link: you can download again whenever you like.\n")
+
+
+def record_capture(order, capture):
+    """Unlock an order if PayPal's record shows it was paid in full."""
+    if not capture or capture.get("status") != "COMPLETED":
+        return False
+    if (capture.get("custom_id", order["ref"]) != order["ref"]
+            or payments.to_cents(capture.get("amount")) != order["total_cents"]):
+        current_app.logger.error("Payment %s does not match order %s", capture.get("id"), order["ref"])
+        return False
+    mark_paid(order, capture["id"])
+    return True
 
 
 def create_app(overrides=None):
@@ -132,8 +149,11 @@ def create_app(overrides=None):
         SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SECURE=app.config["BASE_URL"].startswith("https://"),
         MAX_CONTENT_LENGTH=256 * 1024)
-    minimum = int(app.config["MIN_ORDER_CENTS"])
-    testing_payments = app.config["PAYMENT_PROVIDER"] == "test"
+    provider = app.config["PAYMENT_PROVIDER"]
+    testing_payments = provider == "test"
+    paypal = None if testing_payments else payments.PayPal(
+        provider, app.config["PAYPAL_CLIENT_ID"], app.config["PAYPAL_SECRET"],
+        app.config["PAYPAL_WEBHOOK_ID"])
 
     conn = sqlite3.connect(app.config["DATABASE"])
     conn.execute("PRAGMA journal_mode=WAL")
@@ -151,32 +171,16 @@ def create_app(overrides=None):
     @app.context_processor
     def shared():
         return {"store_name": app.config["STORE_NAME"], "support": app.config["SUPPORT_EMAIL"],
-                "test_mode": testing_payments, "cart_count": len(session.get("cart", []))}
+                "test_mode": provider != "live", "cart_count": len(session.get("cart", []))}
 
     @app.after_request
     def headers(resp):
         resp.headers["Referrer-Policy"] = "no-referrer"  # library links are secrets
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["X-Frame-Options"] = "DENY"
-        resp.headers["RATING"] = "RTA-5042-1996-1400-1577-RTA"  # parental-control label
         if request.endpoint != "static":
             resp.headers["Cache-Control"] = "no-store"
         return resp
-
-    @app.before_request
-    def age_gate():
-        if request.endpoint in ("enter", "static", "ccbill_webhook") or session.get("adult"):
-            return None
-        target = request.path if request.method == "GET" else "/"
-        return render_template("gate.html", next=target)
-
-    @app.post("/enter")
-    def enter():
-        session["adult"] = True
-        target = request.form.get("next", "/")
-        if not re.fullmatch(r"/(?![/\\])[\w\-./]*", target):
-            target = "/"
-        return redirect(target)
 
     @app.get("/")
     def home():
@@ -207,14 +211,14 @@ def create_app(overrides=None):
     def cart():
         games = cart_games()
         total = sum(x["price_cents"] for x in games)
-        return render_template("cart.html", games=games, total=total, minimum=minimum)
+        return render_template("cart.html", games=games, total=total)
 
     @app.post("/checkout")
     def checkout():
         games = cart_games()
         total = sum(x["price_cents"] for x in games)
         email = request.form.get("email", "").strip().lower()
-        if not games or total < minimum:
+        if not games:
             return redirect(url_for("cart"))
         if len(email) > 254 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
             flash("Please enter a valid email address.")
@@ -228,7 +232,17 @@ def create_app(overrides=None):
         session["last_order"] = token
         if testing_payments:
             return redirect(url_for("test_pay", token=token))
-        return redirect(payments.ccbill_checkout_url(app.config, ref, total))
+        try:
+            paypal_id, approve_url = paypal.create_order(
+                ref, games, total, app.config["STORE_NAME"],
+                full_url("paypal_return"), full_url("cart"))
+        except payments.PayPalError:
+            app.logger.exception("Could not start PayPal checkout")
+            flash("We couldn't reach PayPal. You haven't been charged; please try again.")
+            return redirect(url_for("cart"))
+        with db() as conn:
+            conn.execute("UPDATE orders SET paypal_id=? WHERE ref=?", (paypal_id, ref))
+        return redirect(approve_url)
 
     def find_order(token):
         return db().execute("SELECT * FROM orders WHERE token=?", (token,)).fetchone() or abort(404)
@@ -242,11 +256,35 @@ def create_app(overrides=None):
                 return redirect(url_for("thanks"))
             return render_template("test_pay.html", order=order)
 
+    @app.get("/paypal/return")
+    def paypal_return():
+        """The buyer approved the payment; this is where it is actually taken."""
+        order = db().execute("SELECT * FROM orders WHERE paypal_id=?",
+                             (request.args.get("token", ""),)).fetchone()
+        if not order or testing_payments:
+            abort(404)
+        if order["status"] == "pending":
+            try:
+                capture = paypal.capture(order["paypal_id"], order["ref"])
+            except payments.PayPalError as err:
+                app.logger.exception("Capture failed for order %s", order["ref"])
+                if err.issue in ("INSTRUMENT_DECLINED", "ORDER_NOT_APPROVED"):
+                    flash("PayPal didn't complete that payment. Please try again or use another card.")
+                    return redirect(url_for("cart"))
+                # Outcome unknown (e.g. timeout): show the waiting page and let the webhook settle it.
+            else:
+                if capture and capture.get("status") in ("DECLINED", "FAILED"):
+                    flash("PayPal declined that payment. Please try again or use another card.")
+                    return redirect(url_for("cart"))
+                record_capture(order, capture)
+        return redirect(url_for("thanks"))
+
     @app.get("/thanks")
     def thanks():
-        """Where the processor returns buyers. Proves nothing about payment by itself."""
+        """Shows the order this browser placed. Proves nothing about payment by itself."""
         token = session.get("last_order")
-        if not token:
+        if not token:  # e.g. PayPal reopened the store in a different browser
+            flash("Your download link is on its way by email.")
             return redirect(url_for("resend"))
         session["cart"] = []
         return redirect(url_for("library", token=token))
@@ -288,41 +326,45 @@ def create_app(overrides=None):
             return redirect(url_for("resend"))
         return render_template("resend.html")
 
-    @app.post("/webhooks/ccbill/<key>")
-    def ccbill_webhook(key):
-        expected = app.config["CCBILL_WEBHOOK_KEY"]
-        if testing_payments or not hmac.compare_digest(key.encode(), expected.encode()):
-            abort(404)
-        data = request.get_json(silent=True) if request.is_json else request.form.to_dict()
-        if not isinstance(data, dict):
+    @app.post("/webhooks/paypal")
+    def paypal_webhook():
+        """Catches payments whose buyer never made it back, plus refunds and chargebacks."""
+        event = request.get_json(silent=True)
+        if testing_payments or not isinstance(event, dict):
             abort(400)
-        event = request.args.get("eventType", "")
-        txn = str(data.get("transactionId", ""))
-        if event == "NewSaleSuccess":
-            order = db().execute("SELECT * FROM orders WHERE ref=?",
-                                 (str(data.get("X-order", "")),)).fetchone()
-            if not txn or not payments.ccbill_sale_is_genuine(data, app.config["CCBILL_SALT"]):
-                app.logger.error("CCBill sale failed verification: transaction %s", txn)
-                abort(400)
-            if (not order
-                    or payments.to_cents(data.get("subscriptionInitialPrice")) != order["total_cents"]
-                    or str(data.get("subscriptionCurrencyCode")) != payments.USD):
-                app.logger.error("CCBill sale matches no order: transaction %s", txn)
-                abort(400)
-            try:
-                mark_paid(order, txn)
-            except sqlite3.IntegrityError:
-                app.logger.error("CCBill transaction %s was already used", txn)
-                abort(400)
-        elif event in ("Refund", "Chargeback", "Void"):
-            order = db().execute("SELECT * FROM orders WHERE transaction_id=?", (txn,)).fetchone()
-            if not order:
-                app.logger.error("CCBill %s matches no order: transaction %s", event, txn)
-            elif event == "Refund" and (payments.to_cents(data.get("amount")) or 0) < order["total_cents"]:
+        kind, resource = event.get("event_type"), event.get("resource") or {}
+        if kind not in ("PAYMENT.CAPTURE.COMPLETED", "PAYMENT.CAPTURE.REFUNDED",
+                        "PAYMENT.CAPTURE.REVERSED"):
+            return "Ignored"
+        try:
+            genuine = paypal.webhook_is_genuine(request.headers, request.get_data())
+        except payments.PayPalError:
+            app.logger.exception("Could not verify webhook")
+            abort(503)  # PayPal retries for up to three days
+        if not genuine:
+            app.logger.error("Rejected a webhook with a bad signature")
+            abort(400)
+        # Refunds link "up" to the capture they came from.
+        ids = [resource.get("id", "")] + [
+            x.get("href", "").rsplit("/", 1)[-1] for x in resource.get("links", []) if x.get("rel") == "up"]
+        order = db().execute(
+            f"SELECT * FROM orders WHERE ref=? OR transaction_id IN ({','.join('?' * len(ids))})",
+            (resource.get("custom_id", ""), *ids)).fetchone()
+        if not order:
+            app.logger.error("PayPal %s matches no order: %s", kind, resource.get("id"))
+            return "Unknown order"  # retrying would not help
+        if kind == "PAYMENT.CAPTURE.COMPLETED":
+            record_capture(order, resource)
+            return "OK"
+        if kind == "PAYMENT.CAPTURE.REFUNDED":
+            refunded = payments.to_cents(
+                (resource.get("seller_payable_breakdown") or {}).get("total_refunded_amount")
+                or resource.get("amount"))
+            if refunded is None or refunded < order["total_cents"]:
                 app.logger.warning("Partial refund on %s; downloads left active", order["ref"])
-            else:
-                with db() as conn:
-                    conn.execute("UPDATE orders SET status='revoked' WHERE ref=?", (order["ref"],))
+                return "OK"
+        with db() as conn:
+            conn.execute("UPDATE orders SET status='revoked' WHERE ref=?", (order["ref"],))
         return "OK"
 
     return app
