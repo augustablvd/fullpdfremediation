@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block main %}<section class="panel"><h1>Test checkout</h1>
+<p>In live mode, buyers enter their card on the payment processor's page here.</p>
+<form method="post"><button>Simulate paying {{ order.total_cents|money }}</button></form></section>{% endblock %}

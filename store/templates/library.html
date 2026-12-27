@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block head %}{% if order.status == 'pending' %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block main %}<section class="panel">
+{% if order.status == 'paid' %}<h1>Your games</h1>
+{% for x in items %}<div class="row line"><span>{{ x.title }}</span><a class="button" href="{{ url_for('download', token=order.token, slug=x.slug) }}" aria-label="Download {{ x.title }}">Download</a></div>{% endfor %}
+<p><strong>To play:</strong> unzip the file, then open <code>index.html</code> in your browser.</p>
+<p>Bookmark this private page to download again. Anyone with the link can use it.</p>
+{% elif order.status == 'pending' %}<h1>Waiting for payment</h1><p>This page updates by itself once your payment is confirmed, usually within a minute.</p>
+{% else %}<h1>Order refunded</h1><p>This order was refunded or cancelled, so its downloads are closed.</p>{% endif %}
+</section>{% endblock %}

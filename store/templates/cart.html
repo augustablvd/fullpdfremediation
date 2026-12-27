@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block main %}<section class="panel"><h1>Cart</h1>
+{% if not games %}<p>Your cart is empty. <a href="/">Browse games</a></p>{% else %}
+{% for x in games %}<div class="row line"><span>{{ x.title }}</span><span>{{ x.price_cents|money }}
+<form method="post" action="{{ url_for('cart_remove', slug=x.slug) }}"><button class="link" aria-label="Remove {{ x.title }}">Remove</button></form></span></div>{% endfor %}
+<div class="row line"><strong>Total</strong><strong>{{ total|money }}</strong></div>
+{% if total < minimum %}<p class="notice">Card orders start at {{ minimum|money }}. <a href="/">Add another game</a> to check out.</p>
+{% else %}<form class="stack" method="post" action="{{ url_for('checkout') }}">
+<label for="email">Email for your download link</label>
+<input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
+<button>Pay {{ total|money }}</button></form>{% endif %}{% endif %}
+</section>{% endblock %}

@@ -1,0 +1,22 @@
+[
+  {
+    "slug": "sample-one",
+    "title": "Sample Game One",
+    "blurb": "Placeholder. Replace this with your own pitch.",
+    "tags": ["f/f", "visual novel"],
+    "price_cents": 200,
+    "file": "sample-one.zip",
+    "cover": "",
+    "listed": true
+  },
+  {
+    "slug": "sample-two",
+    "title": "Sample Game Two",
+    "blurb": "Placeholder. Replace this with your own pitch.",
+    "tags": ["f/f", "interactive fiction"],
+    "price_cents": 200,
+    "file": "sample-two.zip",
+    "cover": "",
+    "listed": true
+  }
+]

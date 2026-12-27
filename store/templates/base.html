@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="rating" content="RTA-5042-1996-1400-1577-RTA">
+{% block head %}{% endblock %}
+<title>{% block title %}{{ store_name }}{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{% if test_mode %}<p class="test">Test mode: no real payments are taken.</p>{% endif %}
+{% block nav %}
+<header><a class="brand" href="/">{{ store_name }}</a>
+<nav><a href="{{ url_for('resend') }}">My downloads</a> <a href="{{ url_for('cart') }}">Cart ({{ cart_count }})</a></nav></header>
+{% endblock %}
+<main>
+{% for m in get_flashed_messages() %}<p class="notice" role="status">{{ m }}</p>{% endfor %}
+{% block main %}{% endblock %}
+</main>
+<footer>Adults only (18+). All characters are 18 or older.{% if support %} Help: <a href="mailto:{{ support }}">{{ support }}</a>{% endif %}</footer>
+</body>
+</html>
