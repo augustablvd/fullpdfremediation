@@ -85,7 +85,7 @@ const CH=[null,
 D{smile} You're the new girl! You're Laura. I'm Dot, we're rooming together, I took the bad bed.
 ^ That's the whole of it: what is SAID, in print, and what is MEANT, in her own hand. Only you can read the hand.
 D{smile} Was it an awful trip? | Please be nice. The last one cried for a month.
-^ When a line is Laura's, she can LET IT SIT, WIDEN the gap, or CLOSE it. Tap Widen or Close to preview. Hold Close to say what she means.
+^ When a line is Laura's, she can LET IT SIT, WIDEN the gap, or CLOSE it. Tap one to hear the line first; tap it again to say it. Or hold it down and she says it at once.
 ?L t_trip It was fine, thank you. | It was nine hours and I counted every one.
 - It was perfectly comfortable.
 + It was nine hours. I counted every one.
