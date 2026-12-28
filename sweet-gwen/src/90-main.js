@@ -1,0 +1,25 @@
+'use strict';
+/* ------------------------------------------------------------------
+   Boot, title page, saves, and the thread that pulls the story along.
+------------------------------------------------------------------- */
+const CHAPS = () => STEPS.map((s, i) => s.ch && { i, n: s.ch[0], t: s.ch[1] }).filter(Boolean);
+const Game = {
+  save(manual) { const S = G.S; if (manual && G.player) S.pos = [Math.round(G.player.x), Math.round(G.player.y), G.player.dir]; Store.set('save', { ...S, resume: !!manual }); },
+  load() { const s = Store.get('save'); return s && s.v === 1 && s.step < STEPS.length ? s : null; },
+  reset() { G.epoch++; G.waiters = []; G.cap = null; G.roamDone = null; G.onUpdate = G.exitRule = G.onEnter = G.onExam = null; G.control = G.capCtl = false; G.busy = 0; G.party = []; G.spots = []; G.keepWorld = false; G.slowmo = 0; UI.modal = 0; UI.q = null; UI.wh = null; UI.busyPanel = false; UI.paused = false; UI.menu = null; UI.toasts = []; for (const id of ['dlg', 'wheel', 'knot', 'inset', 'card', 'capt', 'toast', 'help', 'zone', 'menu', 'prompt']) $('#' + id).className = ''; UI.pt = UI.ht = ''; UI.ins = null; UI.toT = 0; $('#menu').innerHTML = ''; document.querySelectorAll('.seq').forEach(n => n.remove()); Music.humStop = false; Music.mute = false; UI.objective(''); },
+  async run(from, S, resume) {
+    this.reset(); G.S = Object.assign(NEWSAVE(), structuredClone(S)); G.started = true; G.resume = resume ? { zone: S.zone, pos: S.pos } : null; const ep = G.epoch;
+    for (let i = from; i < STEPS.length; i++) { const st = STEPS[i]; G.S.step = i; if (!(resume && i === from)) { G.S.zone = null; G.S.pos = null; } const best = Store.get('reached') || 0; if (i > best) Store.set('reached', i); if (st.ch) Store.set('ch' + i, G.S); if (!(resume && i === from)) this.save(); await st.run(); if (ep !== G.epoch) return; }
+    const e = Store.get('ending') || 0; Store.set('ending', e + 1); G.S.step = STEPS.length; Store.set('save', null); this.title();
+  },
+  async title() {
+    this.reset(); G.started = false; setZone('street', 210, 196, 0, null); G.S.zone = null; G.post.fade = 1; spawn('simone', 118, 268, 0, { idle: 'hips' }); spawn('lucien', 174, 270, 0, { idle: 'arms' }); spawn('gwen', 146, 294, 0, { idle: 'notes' }); spawn('m2', 366, 206, 6, { idle: 'smoke' }); camAt(300, 196, 9); G.cam.snap = true; Music.play('title'); fadeTo(0, 1.6); const sv = this.load(), n = el('div', 't'); n.innerHTML = `<h1>Sweet Gwen<small>The Exposition of Desire</small></h1>`; const nav = el('nav'); const add = (t, f, def) => { const b = el('button', 'mi' + (def ? ' def' : ''), t); b.onclick = () => { audioInit(); Sfx.ok(); f(); }; nav.append(b); return b; }; if (sv) add('Continue', () => this.run(sv.step, sv, sv.resume && sv.zone), true);
+    add('New game', () => sv ? this.sure() : this.run(0, NEWSAVE()), !sv); if ((Store.get('reached') || 0) > 0) add('Chapters', () => this.chapters()); add('Settings', () => UI.settings(() => this.title())); add('Controls', () => UI.controls(() => this.title())); n.append(nav); n.append(el('p', 'fine', 'Paris, 1955. For adults: pulp peril, ropes, and a slow love story. All of it is done with the lamps up and the door open.')); UI.openMenu(n, { cls: 'title', pause: false });
+  },
+  sure() { const n = el('div', 'panel', '<h2>Begin again?</h2><p>There is a night already in progress. Starting over replaces it. The chapters she has reached stay open.</p>'); const a = el('button', 'mi', 'Begin again'); a.onclick = () => this.run(0, NEWSAVE()); const b = el('button', 'mi def', 'Keep the night I have'); b.onclick = () => this.title(); n.append(a, b); UI.openMenu(n, { back: () => this.title() }); },
+  chapters() { const r = Store.get('reached') || 0, n = el('div', 'panel', '<h2>Chapters</h2>'), g = el('div', 'chl'); CHAPS().forEach((c, k) => { const s = Store.get('ch' + c.i), ok = c.i <= r && s; const b = el('button', 'mi' + (k ? '' : ' def'), `${k + 1}. ${ok ? c.t : '…'}`); b.disabled = !ok; b.onclick = () => this.run(c.i, s); g.append(b); }); n.append(g); const b = el('button', 'mi', 'Back'); b.onclick = () => this.title(); n.append(b); UI.openMenu(n, { back: () => this.title() }); },
+};
+(async () => {
+  const fail = m => { const e = $('#err'); e.innerHTML = `<div><h2>The lamps won’t light</h2><p>${m}</p></div>`; e.className = 'show'; };
+  try { await Promise.all(['20px Limelight', '20px Garamond55', 'italic 20px Garamond55', '20px Elite'].map(f => document.fonts.load(f).catch(() => 0))); if (!GL.init($('#view'))) return fail('This game draws its light with WebGL2, and this browser has it switched off or doesn’t have it. A current Chrome, Edge, Firefox or Safari will work.'); UI.init(); addEventListener('pagehide', () => { if (G.started) Store.set('settings', Settings); }); const q = new URLSearchParams(location.search); requestAnimationFrame(t => { _last = t; frame(t); }); if (window.__auto) window.__auto(); else Game.title(); } catch (e) { console.error(e); fail('Something went wrong while setting the stage: ' + e.message); }
+})();
