@@ -14,4 +14,4 @@ Tests need Playwright with Chromium and can run side by side:
     node test/play.cjs close take      # whole game; expects Spoken
     node test/play.cjs wide take       # expects Kept
     node test/play.cjs wide beth       # expects Written
-    node test/checks.cjs               # stealth, half hour, saves, gamepad, diary, phone
+    node test/checks.cjs               # stealth, half hour, saves, input, screen sizes; add names to run some

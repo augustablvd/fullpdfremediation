@@ -707,9 +707,9 @@ parlor1:{goal:'Find the stairs and your room.',spots:[
  {x:1180,l:'The piano',s:`* The music on the stand was "Heart and Soul," top half only. The bottom half was presumably somebody else's.`},
  {x:1640,l:'Go upstairs',exit:1}]},
 lroom1:{goal:'Unpack. Then write home.',spots:[
- {x:520,l:'Write home',exit:1,need:['bed','drawer'],no:`* Unpack first. Mother would ask.`},
+ {x:520,l:'Write home',exit:1,need:['drawer'],no:`* Unpack first. Mother would ask.`},
  {x:1010,id:'bed',l:'Your bed',s:`* It sagged to the left, toward the window. Somebody had slept here for years facing out.`},
- {x:720,id:'drawer',l:'The drawer',s:`* It stuck, and then it gave all at once. A good drawer for something you didn't want found by accident.`},
+ {x:720,id:'drawer',l:'Unpack',s:`* Two skirts, four blouses, the good stockings. It took no time at all. The drawer stuck, and then it gave all at once. A good drawer for something you didn't want found by accident.`},
  {x:1400,l:"Dot's bed",s:`* A stuffed dog, a hot-water bottle, and a movie magazine folded open to a man's teeth.`}]},
 parlor2:{goal:'Join the girls.',spots:[
  {x:520,l:'Dot',s:`D{smile} Sit by me if they get to be too much. I've got fudge. | I'd like one friend here who isn't performing.`},
@@ -744,9 +744,9 @@ masque5:{goal:'See who is watching Emmy.',who:'B',spots:[
  {x:1720,id:'p',l:'Mrs. Prewitt',know:'Wants not to see it. Will have to, if it happens in front of her.',s:`P I shall retire at eleven, Miss Beth, provided there is nothing to keep me. | Give me nothing to keep me. I beg of you.`},
  {x:320,l:'Take charge',exit:1,need:['l','d','m','p'],no:`* Look at the board first. All of it.`}]},
 pack6:{goal:'Pack.',spots:[
- {x:720,id:'a',l:'The drawer',s:`* Stockings, gloves. A blue paint rag that nobody but her would have known was anything.`},
- {x:1010,id:'b',l:'Your bed',s:`* She made it. Hospital corners. She was damned if she'd leave it any other way.`},
- {x:1400,id:'c',l:"Dot's bed",put:['D',1330,'l','skirt'],s:`D You'll write? | I know where you're going. I looked up the timetable so I could picture it.\nL I'll write. | You were kind to me every single day and I never told you one true thing.\n[f.dotCover] D You still owe me a hot plate. | I'd do it again. I'd do it with a real fire.\n[f.lied] D And say hello to that boy. The one who writes. | I know there isn't one. I've known since September.`},
+ {x:720,id:'a',l:'Empty the drawer',s:`* Stockings, gloves. A blue paint rag that nobody but her would have known was anything.`},
+ {x:1010,id:'b',l:'Make the bed',s:`* She made it. Hospital corners. She was damned if she'd leave it any other way.`},
+ {x:1400,id:'c',l:'Say good-bye to Dot',put:['D',1330,'l','skirt'],s:`D You'll write? | I know where you're going. I looked up the timetable so I could picture it.\nL I'll write. | You were kind to me every single day and I never told you one true thing.\n[f.dotCover] D You still owe me a hot plate. | I'd do it again. I'd do it with a real fire.\n[f.lied] D And say hello to that boy. The one who writes. | I know there isn't one. I've known since September.`},
  {x:520,l:'Sit down a minute',exit:1,need:['a','b','c'],no:`* There was still the packing.`}]},
 station7:{goal:'Wait.',spots:[
  {x:330,l:'The ticket window',s:`K Track two. She'll load when she loads. | Another one with her good gloves on. They never look at the fare.`},
