@@ -1,23 +1,14 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Don't Look Away</title>
-<meta name="claude:search" content="A top-down pixel-art pulp-noir adventure game set in 1966. The player walks a drive-in, a small town, desert stops and Hollywood, wins staring duels, stages elaborate scares and chooses between two endings. Zelda-like action adventure, romance, playable with keyboard, gamepad or touch.">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="claude:search" content="A mobile-first pixel-art pulp-noir adventure game set in 1966, played in portrait with one thumb. The player walks a drive-in, a small town, desert stops and Hollywood, wins staring duels, stages elaborate scares and chooses between two endings. Zelda-like action adventure and romance, playable by touch, keyboard or gamepad.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <style>
-html,body{margin:0;height:100%;background:#07060c;overflow:hidden;color-scheme:dark}
+html,body{margin:0;height:100%;background:#07060c;overflow:hidden;overscroll-behavior:none;color-scheme:dark;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 #wrap{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(#1c0f22,#07060c 70%)}
-canvas#screen{image-rendering:pixelated;touch-action:none;outline:none;box-shadow:0 0 90px #000}
-.pad{position:fixed;bottom:18px;display:none;touch-action:none;user-select:none;-webkit-user-select:none}
-.touch .pad{display:block}
-#dp{left:18px;width:132px;height:132px;border-radius:50%;background:#ffffff14;border:2px solid #ffffff30}
-#dp i{position:absolute;left:44px;top:44px;width:44px;height:44px;border-radius:50%;background:#ff4f8b99}
-#bt{right:12px;width:176px;height:150px}
-#bt b{position:absolute;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;font:700 13px system-ui;color:#fff;background:#d4144f99;border:2px solid #ffffff40}
-#bt b:nth-child(1){right:0;bottom:40px}#bt b:nth-child(2){right:72px;bottom:0;background:#15807f99}#bt b:nth-child(3){right:62px;bottom:82px;background:#a8780c99}#bt b:nth-child(4){right:130px;bottom:52px;width:44px;height:44px;background:#5559}
+canvas#screen{display:block;image-rendering:pixelated;touch-action:none;outline:none}
 </style></head><body>
-<div id="wrap"><canvas id="screen" tabindex="0" aria-label="Don't Look Away, a pixel-art game. Arrow keys move, Z interacts, X is Presence, C opens the command wheel."></canvas></div>
-<div class="pad" id="dp"><i></i></div>
-<div class="pad" id="bt"><b data-a="act">Act</b><b data-a="gaze">Gaze</b><b data-a="wheel">Wheel</b><b data-a="menu">Menu</b></div>
+<div id="wrap"><canvas id="screen" tabindex="0" aria-label="Don't Look Away, a pixel-art game. On a phone, tap to walk and talk, or drag to steer. On a keyboard, arrow keys move, Z interacts, X is Presence, C opens the command wheel."></canvas></div>
 <script src="js/core.js"></script>
 <script src="js/art.js"></script>
 <script src="js/portraits.js"></script>

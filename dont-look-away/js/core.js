@@ -1,8 +1,10 @@
 // Core: canvas, bitmap font, input, clock, layer stack, save slots.
 'use strict';
-const W = 480, H = 270, TAU = Math.PI * 2;
+// The view is 480x270 on wide screens. On a phone held upright (PT) it is about 240 wide and as tall as the glass.
+let W = 480, H = 270, PT = false, TOUCH = matchMedia('(pointer:coarse)').matches; const TAU = Math.PI * 2;
 const screenC = document.getElementById('screen'), screenG = screenC.getContext('2d');
-const buf = mk(W, H), G = buf.getContext('2d');
+let buf = mk(W, H), G = buf.getContext('2d'); const viewHooks = [];
+function setView(w, h, pt) { W = w; H = h; PT = pt; buf = mk(W, H); G = buf.getContext('2d'); for (const f of viewHooks) f(); }
 function mk(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, w | 0); c.height = Math.max(1, h | 0); return c; }
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 const hash = (x, y = 0) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -36,13 +38,13 @@ function wrap(s, w) { const out = []; for (const para of norm(s).split('\n')) { 
 // Large pulp lettering: a system serif, thresholded so it stays hard-edged.
 const bigCache = {};
 function bigText(g, s, x, y, size, col, o = {}) {
-  const k = [s, size, col, o.font, o.edge].join('|'); let c = bigCache[k];
+  const k = [s, size, col, o.font, o.edge].join('|'); let c = bigCache[k]; if (c && o.fit && c.width > o.fit && size > 10) return bigText(g, s, x, y, Math.max(10, Math.min(size - 1, Math.floor(size * o.fit / c.width))), col, o);
   if (!c) {
     const f = `${o.style || 'italic 900'} ${size}px ${o.font || 'Georgia,"Times New Roman",serif'}`; const m = mk(1, 1).getContext('2d'); m.font = f;
     const w = Math.ceil(m.measureText(s).width) + 16; c = mk(w, size * 1.5); const q = c.getContext('2d'); q.font = f; q.textBaseline = 'top'; q.fillStyle = '#fff'; q.fillText(s, 6, 4);
     const d = q.getImageData(0, 0, c.width, c.height), A = rgb(col), B = rgb(o.edge || '#8a1026'), src = d.data.slice(); const on = (px, py) => px >= 0 && py >= 0 && px < c.width && py < c.height && src[(py * c.width + px) * 4 + 3] > 110;
     for (let py = 0; py < c.height; py++) for (let px = 0; px < c.width; px++) { const i = (py * c.width + px) * 4; let v = null; if (on(px, py)) { v = !on(px, py - 1) ? rgb(light(col, .6)) : py > size * .72 ? rgb(mix(col, '#ff8a1e', .45)) : A; } else if (on(px - 1, py - 1) || on(px - 2, py - 2) || on(px - 1, py) || on(px, py - 1)) v = B; else if (on(px + 1, py) || on(px, py + 1) || on(px - 3, py - 3)) v = [10, 6, 16]; d.data[i + 3] = v ? 255 : 0; if (v) { d.data[i] = v[0]; d.data[i + 1] = v[1]; d.data[i + 2] = v[2]; } }
-    q.putImageData(d, 0, 0); bigCache[k] = c;
+    q.putImageData(d, 0, 0); bigCache[k] = c; if (o.fit && c.width > o.fit && size > 10) return bigText(g, s, x, y, size, col, o);
   }
   g.drawImage(c, Math.round(o.center ? x - c.width / 2 : x), Math.round(y)); return c.width;
 }
@@ -51,17 +53,22 @@ function bigText(g, s, x, y, size, col, o = {}) {
 const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', KeyZ: 'act', Enter: 'act', Space: 'act', KeyE: 'act', KeyX: 'gaze', ShiftLeft: 'gaze', ShiftRight: 'gaze', KeyC: 'wheel', KeyQ: 'wheel', Tab: 'wheel', Escape: 'menu', KeyP: 'menu' };
 const kd = {}, pd = {}, td = {}, down = {}, hit = {}; const queued = {};
 const axis = { x: 0, y: 0 }; let tAxis = null, padSeen = false;
-addEventListener('keydown', e => { const a = KEYS[e.code]; if (!a) return; e.preventDefault(); if (!e.repeat) queued[a] = 1; kd[e.code] = 1; Snd.wake(); });
+addEventListener('keydown', e => { const a = KEYS[e.code]; if (!a) return; e.preventDefault(); TOUCH = false; if (!e.repeat) queued[a] = 1; kd[e.code] = 1; Snd.wake(); });
 addEventListener('keyup', e => { delete kd[e.code]; });
-addEventListener('blur', () => { for (const k in kd) delete kd[k]; for (const k in td) delete td[k]; tAxis = null; });
-screenC.addEventListener('pointerdown', e => { Snd.wake(); screenC.focus(); if (e.pointerType === 'touch') document.body.classList.add('touch'); queued.act = 1; });
+addEventListener('blur', () => { for (const k in kd) delete kd[k]; for (const k in td) delete td[k]; tAxis = null; stick = null; ptrs.clear(); });
+// Touch and mouse. Buttons are drawn on the canvas each frame and registered here, so what you see is what you can press.
+let hots = [], stick = null; const ptrs = new Map();
+const hot = (x, y, w, h, fn) => hots.push({ x, y, w, h, fn });
+function btn(g, label, x, y, w, h, act, o = {}) { const on = typeof act === 'string' && td[act], c = o.col || '#7d1633'; P(g, '#07050e', x - 1, y - 1, w + 2, h + 2); P(g, on ? '#ffd84a' : light(c, .35), x, y, w, h); P(g, on ? '#b3203f' : c, x + 1, y + 1, w - 2, h - 2); P(g, light(c, .2), x + 2, y + 2, w - 4, 1); text(g, label, x + w / 2, y + h / 2 - 4, o.ink || '#ffe9ad', { center: 1 }); hots.push(typeof act === 'string' ? { x, y, w, h, a: act } : { x, y, w, h, fn: act }); }
 {
-  const dp = document.getElementById('dp'), nub = dp.firstElementChild;
-  const mv = e => { const r = dp.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } nub.style.transform = `translate(${x * 40}px,${y * 40}px)`; tAxis = l > .25 ? { x, y } : null; };
-  dp.addEventListener('pointerdown', e => { dp.setPointerCapture(e.pointerId); mv(e); }); dp.addEventListener('pointermove', e => { if (dp.hasPointerCapture(e.pointerId)) mv(e); });
-  for (const n of ['pointerup', 'pointercancel']) dp.addEventListener(n, () => { tAxis = null; nub.style.transform = ''; });
-  for (const b of document.querySelectorAll('#bt b')) { b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); queued[b.dataset.a] = 1; td[b.dataset.a] = 1; Snd.wake(); }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => { delete td[b.dataset.a]; }); }
-  if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
+  const at = e => { const r = screenC.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
+  const wrapEl = document.getElementById('wrap');
+  wrapEl.addEventListener('pointerdown', e => { e.preventDefault(); Snd.wake(); screenC.focus({ preventScroll: true }); try { wrapEl.setPointerCapture(e.pointerId); } catch (_) { } TOUCH = e.pointerType !== 'mouse' || TOUCH && PT; const [x, y] = at(e), q = { x, y, t: T }; ptrs.set(e.pointerId, q);
+    for (let i = hots.length - 1; i >= 0; i--) { const h = hots[i], m = 4; if (x > h.x - m && x < h.x + h.w + m && y > h.y - m && y < h.y + h.h + m) { if (h.fn) h.fn(); else { queued[h.a] = 1; td[h.a] = 1; q.a = h.a; } return; } }
+    const top = layers[layers.length - 1]; if (top?.press) { q.layer = top; top.press(x, y); } else if (top) { queued.act = 1; td.act = 1; q.a = 'act'; } else q.w = 1; });
+  wrapEl.addEventListener('pointermove', e => { const q = ptrs.get(e.pointerId); if (!q) return; const [x, y] = at(e); if (q.layer) q.layer.drag?.(x, y); else if (q.w) { const dx = x - q.x, dy = y - q.y, l = Math.hypot(dx, dy); if (l > 7 || q.moved) { q.moved = 1; World.path = null; const m = 26; if (l > m) { q.x = x - dx / l * m; q.y = y - dy / l * m; } stick = { x: q.x, y: q.y, dx: x - q.x, dy: y - q.y }; tAxis = l > 5 ? { x: clamp((x - q.x) / 18, -1, 1), y: clamp((y - q.y) / 18, -1, 1) } : null; } } });
+  const up = e => { const q = ptrs.get(e.pointerId); if (!q) return; ptrs.delete(e.pointerId); Snd.wake(); if (q.a) delete td[q.a]; q.layer?.lift?.(); if (q.w) { tAxis = null; stick = null; if (!q.moved && e.type === 'pointerup' && !layers.length) World.tap(q.x, q.y); } };
+  wrapEl.addEventListener('pointerup', up); wrapEl.addEventListener('pointercancel', up); addEventListener('contextmenu', e => e.preventDefault());
 }
 const ACTS = ['up', 'down', 'left', 'right', 'act', 'gaze', 'wheel', 'menu'];
 function pollInput() {
@@ -76,7 +83,7 @@ function pollInput() {
   const l = Math.hypot(ax, ay); if (l > 1) { ax /= l; ay /= l; } axis.x = ax; axis.y = ay;
   for (const a of ACTS) { hit[a] = !!(queued[a] || now[a] && !down[a]); down[a] = !!now[a]; delete queued[a]; }
 }
-const keyName = a => padSeen ? { act: 'A', gaze: 'X', wheel: 'LB', menu: 'START' }[a] : { act: 'Z', gaze: 'X', wheel: 'C', menu: 'ESC' }[a];
+const keyName = a => TOUCH && !padSeen ? { act: 'TAP', gaze: 'GAZE', wheel: 'TAP', menu: 'BOOK' }[a] : padSeen ? { act: 'A', gaze: 'X', wheel: 'LB', menu: 'START' }[a] : { act: 'Z', gaze: 'X', wheel: 'C', menu: 'ESC' }[a];
 
 // ---------- clock, layers ----------
 let T = 0; const timers = []; const layers = [];
@@ -92,3 +99,4 @@ const opt = Object.assign({ crt: 0, music: 7, sfx: 8, speed: 2, steady: 0 }, sto
 const newState = () => ({ ch: 1, f: {}, tells: {}, cmds: ['LOOK AT ME', "DON'T MOVE"], dev: 0, tender: 0, cold: 0, stay: 0, map: 'lot', x: 0, y: 0, time: 0, quest: '' });
 let S = newState();
 const save = slot => { if (World.map) { S.map = World.map.id; S.x = World.p.x; S.y = World.p.y; } return store.set(slot || 'save', S); };
+const buzz = ms => { if (TOUCH) try { navigator.vibrate?.(ms); } catch (e) { } };

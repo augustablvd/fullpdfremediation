@@ -11,7 +11,15 @@ No build step and no dependencies. Open `index.html`. All art and music are gene
 | Command wheel | C, Q | LB, RB |
 | Notebook, options | Esc, P | Start |
 
-Touch controls appear on phones. Options include a CRT filter and easier duels ("Steady nerves").
+The game is built for a phone held upright (it also runs in landscape and on desktop). On touch:
+
+- Walk: tap where to go, or drag anywhere to steer
+- Talk, look, enter: tap people, sparkles and doors
+- Duels: press and hold, slide to follow the eyes, hit ADVANCE when they waver
+- Command wheel: tap to read a command, tap again to say it
+- Driving: hold and slide. Lipstick: trace with a finger
+
+Options include a CRT filter and easier duels ("Steady nerves").
 
 ## Files
 
