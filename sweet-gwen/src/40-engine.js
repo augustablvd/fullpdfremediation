@@ -6,7 +6,7 @@
 const NEWSAVE = () => ({ v: 1, step: 0, zone: null, pos: null, flags: {}, obs: [], books: [], knots: [], verbs: [], thesis: [], time: 0, phase: 0, choices: {}, secs: 0, reached: 0 });
 const G = {
   t: 0, dt: 0, S: NEWSAVE(), zone: null, actors: [], player: null, epoch: 0, waiters: [], control: false, busy: 0, parts: [], smoke: [], motes: [], extraLights: [], beams: null, fast: 0, follow: null, cam: { x: 0, y: 0, tx: 0, ty: 0, k: 5, sway: 0, shake: 0 },
-  post: { tint: [1, 1, 1], lift: [.012, .004, .028], sat: 1.06, vig: .55, fade: 1, bloom: .75, hood: 0, slit: [.5, .03, 0, 0], flash: 0, iris: [VW / 2, VH / 2, 9999], grain: .03 }, tableau: null, objective: '', onUpdate: null, glitter: {},
+  post: { tint: [1, 1, 1], lift: [.012, .004, .028], sat: 1.06, vig: .55, fade: 1, bloom: .75, hood: 0, slit: [.5, .03, 0, 0], flash: 0, iris: [0, 0, 1e6], grain: .03 }, tableau: null, objective: '', onUpdate: null, glitter: {},
 };
 /* ---- actors ---- */
 let AID = 0;
@@ -61,9 +61,23 @@ function renderWorld() {
   if (G.player && !G.player.hidden && !z.day && !G.noHero) S.lights.push({ x: G.player.x + 14, y: G.player.y + 54, z: 74, r: 92, c: [1, .8, .6], i: .5 }); if (z.flash) S.lights.push(z.flash);
   if (G.beams) S.beams = G.beams; if (G.tableau && G.tableau.img) S.img = G.tableau.img; S.parts = G.parts.concat(litDust(S.lights)); GL.render(S);
 }
-/* while someone is talking, raise the picture so nobody is standing behind the page */
-function talkLift(dt, ty) { const c = G.cam, p = G.player; c.dt = UI.q ? .5 : Math.max(0, (c.dt || 0) - dt); return p && !p.hidden && !c.free && c.dt > 0 ? clamp(p.y - ty - 188, 0, 96) : 0; }
-function updCamera(dt) { const c = G.cam, z = G.zone; if (!z) return; const f = c.target || (c.lock ? null : G.follow || G.player); if (f) { const la = f === G.player && G.control ? 26 : 0; c.tx = f.x - VW / 2 + (f.vx || 0) * la; c.ty = f.y - 34 - VH / 2 + (f.vy || 0) * la * .7; } const cl = (v, m, w) => m <= w ? (m - w) / 2 : clamp(v, 0, m - w); const tx = c.free ? c.tx : cl(c.tx, z.w, VW), ty0 = c.free ? c.ty : cl(c.ty, z.h, VH), sh = talkLift(dt, ty0), ty = ty0 + sh, k = 1 - Math.exp(-dt * c.k); c.x = c.snap ? tx : lerp(c.x, tx, k); c.y = c.snap ? ty : lerp(c.y, ty, k); c.snap = false; c.shake = Math.max(0, c.shake - dt * 8); }
+/* ---- the camera. On a wide picture the page sits over the bottom of it, so the picture is raised while anyone talks;
+   on a tall one the page has its own half of the screen, and the camera leans towards whoever is speaking instead. ---- */
+const speakerOf = who => { let a = null; for (const b of G.actors) if (b.spec === who && !b.hidden) { a = b; if (b === G.player) break; } return a; };
+function camLean(dt, tx, ty) { // the least the camera must move for the person talking to be in the picture
+  const c = G.cam, q = UI.q; if (q && q.who) { c.sp = speakerOf(q.who); c.spt = .6; } else if ((c.spt = (c.spt || 0) - dt) <= 0) c.sp = null; const a = c.sp; if (!a || !G.actors.includes(a)) return [0, 0];
+  const m = Math.min(64, VW * .2), x = a.x - tx, y = a.y - ty; return [x < m ? x - m : x > VW - m ? x - VW + m : 0, y < 88 ? y - 88 : y > VH - 16 ? y - VH + 16 : 0];
+}
+function updCamera(dt) {
+  const c = G.cam, z = G.zone; if (!z) return; UI.fit(z); const f = c.target || (c.lock ? null : G.follow || G.player), in_ = (v, m, w) => m <= w ? (m - w) / 2 : clamp(v, 0, m - w); let tx, ty;
+  if (c.free) { const p = c.pan; if (p) { p.t += dt; const e = smooth(p.t / p.d); tx = in_(lerp(p.a, p.b, e) - VW / 2, z.w, VW); ty = in_(0, z.h, VH); } else { tx = c.tx; ty = c.ty; } }
+  else {
+    if (f) { const la = f === G.player && G.control ? 26 : 0; c.tx = f.x - VW / 2 + (f.vx || 0) * la; c.ty = f.y - 34 - VH / 2 + (f.vy || 0) * la * .7; } else if (c.at) { c.tx = c.at[0] - VW / 2; c.ty = c.at[1] - VH / 2; }
+    tx = in_(c.tx, z.w, VW); ty = in_(c.ty, z.h, VH); const [lx, ly] = camLean(dt, tx, ty); if (lx) tx = in_(tx + lx, z.w, VW); if (ly) ty = in_(ty + ly, z.h, VH);
+    c.dt = UI.q ? .5 : Math.max(0, (c.dt || 0) - dt); const p = G.player; if (!UI.tall && p && !p.hidden && c.dt > 0) ty += clamp(p.y - ty - VH * .52, 0, 96);
+  }
+  const k = 1 - Math.exp(-dt * c.k); c.x = c.snap ? tx : lerp(c.x, tx, k); c.y = c.snap ? ty : lerp(c.y, ty, k); c.snap = false; c.shake = Math.max(0, c.shake - dt * 8);
+}
 function tween(o, k, to, d, ease = smooth) { return new Promise(r => { const from = Array.isArray(o[k]) ? [...o[k]] : o[k]; let t = 0; waitFn(dt => { t += dt / Math.max(.001, d); const e = ease(clamp(t)); o[k] = Array.isArray(from) ? from.map((v, i) => lerp(v, to[i], e)) : lerp(from, to, e); return t >= 1; }).then(r); }); }
 /* ---- script primitives. A cancelled script simply never resolves. ---- */
 function waitFn(f) { return new Promise(res => G.waiters.push({ f, res })); }
@@ -78,10 +92,10 @@ const A = tag => G.actors.find(a => a.tag === tag);
 const gone = a => { G.actors = G.actors.filter(b => b !== a); };
 function walkTo(a, x, y, sp = 72, o = {}) { if (!a) return Promise.resolve(); return new Promise(res => { a.path = { x, y, sp, res, t: 0, max: dist(a.x, a.y, x, y) / sp * 2.4 + .6, block: o.block }; a.pose = o.pose || null; }); }
 function setZone(id, x, y, d = 0, spec = 'gwen') {
-  G.actors = []; G.parts = []; G.smoke = []; G.motes = []; G.extraLights = []; G.bigs = null; G.tableau = null; G.beams = null; G.zone = ZoneCache.get(id); G.S.zone = id; const c = G.cam; c.target = null; c.lock = false; c.free = false; c.k = 5; c.sway = 0; c.snap = true; G.follow = null; G.trail = null;
-  if (G.zone.beam) G.beams = [{ ...G.zone.beam, c: [.26, .29, .34] }]; G.player = spec ? spawn(spec, x, y, d, { tag: 'gwen' }) : null; Object.assign(G.post, structuredClone(GRADE0), structuredClone(GRADES[id] || {})); if (G.player) { c.tx = x - VW / 2; c.ty = y - 34 - VH / 2; } Music.zone(id); Sfx.ambient(id); G.hood = 0; G.post.hood = 0;
+  G.actors = []; G.parts = []; G.smoke = []; G.motes = []; G.extraLights = []; G.bigs = null; G.tableau = null; G.beams = null; G.zone = ZoneCache.get(id); G.S.zone = id; const c = G.cam; c.target = null; c.lock = false; c.free = false; c.at = c.pan = c.sp = null; c.k = 5; c.sway = 0; c.snap = true; G.follow = null; G.trail = null; Explore.nav = null; UI.fit(G.zone);
+  if (G.zone.beam) G.beams = [{ ...G.zone.beam, c: [.26, .29, .34] }]; G.player = spec ? spawn(spec, x, y, d, { tag: 'gwen' }) : null; Object.assign(G.post, structuredClone(GRADE0), structuredClone(GRADES[id] || {})); if (G.player) c.at = [x, y - 34]; Music.zone(id); Sfx.ambient(id); G.hood = 0; G.post.hood = 0;
 }
-function camAt(x, y, k = 2.5) { const c = G.cam; c.lock = true; c.target = null; c.tx = x - VW / 2; c.ty = y - VH / 2; c.k = k; }
+function camAt(x, y, k = 2.5) { const c = G.cam; c.lock = true; c.target = null; c.at = [x, y]; c.k = k; }
 function camOn(a, k = 3) { G.cam.lock = false; G.cam.target = a; G.cam.k = k; }
 function camFree() { G.cam.lock = false; G.cam.target = null; G.cam.k = 5; }
 /* ---- main loop ---- */

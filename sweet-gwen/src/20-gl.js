@@ -5,13 +5,13 @@
    bloom, grade, hood, iris → sharp upscale.
    All targets are y-down; only the final blit flips.
 ------------------------------------------------------------------- */
-const RW = VW + 2, RH = VH + 2, MAXL = 40;
+let RW = VW + 2, RH = VH + 2; const MAXL = 40;
 const GL = {
   ok: false, cells: new Map(), free: [], tick: 0, bakes: 0,
   init(cv) {
     const g = this.g = cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' }); if (!g) return false; this.cv = cv;
     this.f16 = !!g.getExtension('EXT_color_buffer_float') || !!g.getExtension('EXT_color_buffer_half_float');
-    const H = `#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;const float CS=.6,CC=.8;const vec2 RS=vec2(${RW}.,${RH}.);\n`;
+    const H = `#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;const float CS=.6,CC=.8;uniform vec2 RS;\n`;
     const quad = H + `uniform vec4 uR;out vec2 v;void main(){v=vec2(gl_VertexID&1,gl_VertexID>>1);vec2 p=uR.xy+v*uR.zw;gl_Position=vec4(p/RS*2.-1.,0.,1.);}`;
     this.P = {};
     const prog = (n, vs, fs) => { const mk = (t, s) => { const o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS)) throw new Error(n + ': ' + g.getShaderInfoLog(o)); return o; }; const p = g.createProgram(); g.attachShader(p, mk(g.VERTEX_SHADER, vs)); g.attachShader(p, mk(g.FRAGMENT_SHADER, fs)); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(n + ': ' + g.getProgramInfoLog(p)); const u = {}, c = g.getProgramParameter(p, g.ACTIVE_UNIFORMS); for (let i = 0; i < c; i++) { const a = g.getActiveUniform(p, i).name.replace('[0]', ''); u[a] = g.getUniformLocation(p, a); } this.P[n] = { p, u }; };
@@ -56,7 +56,7 @@ void main(){vec2 w=gl_FragCoord.xy+uC;float t=(w.y-uG.y)/(uG2.y-uG.y);if(t<0.||t
     prog('fin', H + `out vec2 v;void main(){v=vec2(gl_VertexID&1,gl_VertexID>>1);gl_Position=vec4(v.x*2.-1.,1.-v.y*2.,0.,1.);}`, H + `uniform sampler2D uA,uB;uniform vec2 uF,uPx;uniform vec3 uTint,uLift;uniform float uSat,uVig,uFade,uT,uBloom,uHood,uFlash,uGrain;uniform vec4 uSlit;uniform vec3 uIris;in vec2 v;out vec4 o;
 float hs(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float b4(vec2 p){ivec2 q=ivec2(p)&3;int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);return (float(m[q.y*4+q.x])+.5)/16.;}
-void main(){vec2 S=vec2(${VW}.,${VH}.);vec2 t=v*S+uF;vec2 i=floor(t),f=fract(t);f=clamp((f-.5)*uPx+.5,0.,1.);vec2 uv=(i+f)/RS;vec3 c=texture(uA,uv).rgb*2.;c+=texture(uB,uv).rgb*2.*uBloom;
+void main(){vec2 S=RS-2.;vec2 t=v*S+uF;vec2 i=floor(t),f=fract(t);f=clamp((f-.5)*uPx+.5,0.,1.);vec2 uv=(i+f)/RS;vec3 c=texture(uA,uv).rgb*2.;c+=texture(uB,uv).rgb*2.*uBloom;
 c*=uTint;c=c/(1.+c*.28)*1.18;c=pow(max(c,0.),vec3(.5));float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,uSat);c+=uLift*(1.-l);
 vec2 q=(v-.5)*vec2(1.,.9);c*=1.-uVig*smoothstep(.12,.62,dot(q,q)*1.9);vec2 px=floor(v*S);c+=(hs(px+floor(uT*12.)*7.)-.5)*uGrain;
 c=floor(c*44.+b4(px))/44.;
@@ -67,11 +67,14 @@ c=mix(c,vec3(1.,.96,.86),uFlash);c*=1.-uFade;vec2 d=(v*S-uIris.xy);c*=smoothstep
     const tex = (w, h, i, f, t, lin) => { const o = g.createTexture(); g.bindTexture(g.TEXTURE_2D, o); g.texImage2D(g.TEXTURE_2D, 0, i, w, h, 0, f, t, null); const q = lin ? g.LINEAR : g.NEAREST; g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, q); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, q); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE); return o; };
     this.tex = tex; const u8 = g.UNSIGNED_BYTE, I = this.f16 ? g.RGBA16F : g.RGBA8, ty = this.f16 ? g.HALF_FLOAT : u8;
     const fbo = (cs, d) => { const f = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, f); cs.forEach((c, i) => g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0 + i, g.TEXTURE_2D, c, 0)); if (d) g.framebufferRenderbuffer(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.RENDERBUFFER, d); g.drawBuffers(cs.map((c, i) => g.COLOR_ATTACHMENT0 + i)); return f; };
-    const dep = g.createRenderbuffer(); g.bindRenderbuffer(g.RENDERBUFFER, dep); g.renderbufferStorage(g.RENDERBUFFER, g.DEPTH_COMPONENT24, RW, RH);
-    this.tA = tex(RW, RH, g.RGBA8, g.RGBA, u8); this.tN = tex(RW, RH, g.RGBA8, g.RGBA, u8); this.fG = fbo([this.tA, this.tN], dep);
-    this.tO = tex(RW / 2, RH / 2, g.R8, g.RED, u8); this.fO = fbo([this.tO]);
-    this.tL = tex(RW, RH, I, g.RGBA, ty, true); this.fL = fbo([this.tL], dep);
-    this.bw = RW >> 2; this.bh = RH >> 2; this.tB = [0, 1].map(() => tex(this.bw, this.bh, I, g.RGBA, ty, true)); this.fB = this.tB.map(t => fbo([t]));
+    this.targets = () => { // everything the size of the picture; made again whenever the picture changes shape
+      if (this.dep) { for (const t of [this.tA, this.tN, this.tO, this.tL, ...this.tB]) g.deleteTexture(t); for (const f of [this.fG, this.fO, this.fL, ...this.fB]) g.deleteFramebuffer(f); g.deleteRenderbuffer(this.dep); }
+      const dep = this.dep = g.createRenderbuffer(); g.bindRenderbuffer(g.RENDERBUFFER, dep); g.renderbufferStorage(g.RENDERBUFFER, g.DEPTH_COMPONENT24, RW, RH);
+      this.tA = tex(RW, RH, g.RGBA8, g.RGBA, u8); this.tN = tex(RW, RH, g.RGBA8, g.RGBA, u8); this.fG = fbo([this.tA, this.tN], dep);
+      this.tO = tex(RW / 2, RH / 2, g.R8, g.RED, u8); this.fO = fbo([this.tO]);
+      this.tL = tex(RW, RH, I, g.RGBA, ty, true); this.fL = fbo([this.tL], dep);
+      this.bw = RW >> 2; this.bh = RH >> 2; this.tB = [0, 1].map(() => tex(this.bw, this.bh, I, g.RGBA, ty, true)); this.fB = this.tB.map(t => fbo([t]));
+    }; this.targets();
     this.AT = 2048; this.atA = tex(2048, 2048, g.RGBA8, g.RGBA, u8); this.atN = tex(2048, 2048, g.RGBA8, g.RGBA, u8);
     for (let y = 0; y + CH <= 2048; y += CH) for (let x = 0; x + CW <= 2048; x += CW) this.free.push([x, y]);
     // particle buffers
@@ -90,7 +93,8 @@ c=mix(c,vec3(1.,.96,.86),uFlash);c*=1.-uFade;vec2 d=(v*S-uIris.xy);c*=smoothstep
   own(b) { const g = this.g, o = { w: b.w, h: b.h, ax: b.ax, ay: b.ay, x: 0, y: 0 }; for (const [k, d] of [['tA', b.A], ['tN', b.N]]) { o[k] = this.tex(4, 4, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, b.w, b.h, 0, g.RGBA, g.UNSIGNED_BYTE, d); } return o; },
   zone(z) { if (z.tA) return; const g = this.g, o = this.own({ w: z.w, h: z.h, A: z.A, N: z.N }); z.tA = o.tA; z.tN = o.tN; z.tO = this.tex(4, 4, g.R8, g.RED, g.UNSIGNED_BYTE); g.texImage2D(g.TEXTURE_2D, 0, g.R8, z.w >> 1, z.h >> 1, 0, g.RED, g.UNSIGNED_BYTE, z.O); },
   drop(z) { const g = this.g; for (const k of ['tA', 'tN', 'tO']) if (z[k]) { g.deleteTexture(z[k]); z[k] = null; } },
-  use(n) { const p = this.P[n]; this.g.useProgram(p.p); return p.u; },
+  use(n) { const p = this.P[n]; this.g.useProgram(p.p); if (p.u.RS) this.g.uniform2f(p.u.RS, RW, RH); return p.u; },
+  size(w, h) { w += w & 1; h += h & 1; if (w === VW && h === VH) return; VW = w; VH = h; RW = w + 2; RH = h + 2; if (this.ok) this.targets(); },
   bind(i, t, l) { const g = this.g; g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); if (l) g.uniform1i(l, i); },
   render(S) {
     const g = this.g, z = S.zone, T = S.t; this.tick++; const cx = Math.floor(S.cx), cy = Math.floor(S.cy), fx = S.cx - cx, fy = S.cy - cy; let u;
@@ -120,7 +124,7 @@ c=mix(c,vec3(1.,.96,.86),uFlash);c*=1.-uFade;vec2 d=(v*S-uIris.xy);c*=smoothstep
     g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE);
     if (S.beams) { g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.depthMask(false); u = this.use('beam'); g.uniform2f(u.uC, cx, cy); g.uniform1f(u.uT, T); for (const b of S.beams) { g.uniform4f(u.uR, 0, 0, RW, RH); g.uniform4fv(u.uG, b.a); g.uniform3fv(u.uG2, b.b); g.uniform3fv(u.uK, b.c); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); } g.depthMask(true); g.disable(g.DEPTH_TEST); }
     // painted overlay (tableau brushwork)
-    if (S.img) { g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); u = this.use('img'); this.bind(0, this.imgT, u.uA); if (S.img.dirty !== false) { g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, S.img.cv); S.img.dirty = false; } g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ONE, g.ONE); g.uniform4f(u.uR, 0, 0, RW, RH); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }
+    if (S.img) { g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); u = this.use('img'); this.bind(0, this.imgT, u.uA); if (S.img.dirty !== false) { g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, S.img.cv); S.img.dirty = false; } g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ONE, g.ONE); g.uniform4f(u.uR, S.img.fit ? 0 : -cx, S.img.fit ? 0 : -cy, S.img.fit ? RW : S.img.cv.width, S.img.fit ? RH : S.img.cv.height); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }
     // particles
     u = this.use('par'); g.uniform2f(u.uC, cx, cy); g.bindVertexArray(this.pv); g.bindBuffer(g.ARRAY_BUFFER, this.pb);
     for (const [arr, add] of [[S.smoke, 0], [S.parts, 1]]) { if (!arr || !arr.length) continue; const n = Math.min(arr.length, 1600); for (let i = 0; i < n; i++) { const p = arr[i], o = i * 8, A = this.pa; A[o] = p.x; A[o + 1] = p.y - (p.z || 0); A[o + 2] = p.s; A[o + 3] = 0; const k = add ? p.a : 1; A[o + 4] = p.c[0] * k; A[o + 5] = p.c[1] * k; A[o + 6] = p.c[2] * k; A[o + 7] = p.a; } g.bufferSubData(g.ARRAY_BUFFER, 0, this.pa.subarray(0, n * 8)); g.uniform1i(u.uSoft, add ? 0 : 1); if (add) g.blendFunc(g.ONE, g.ONE); else g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, n); }
@@ -129,6 +133,6 @@ c=mix(c,vec3(1.,.96,.86),uFlash);c*=1.-uFade;vec2 d=(v*S-uIris.xy);c*=smoothstep
     u = this.use('blur'); g.viewport(0, 0, this.bw, this.bh); g.uniform4f(u.uR, 0, 0, RW, RH); const pass = (src, f, dx, dy, th) => { g.bindFramebuffer(g.FRAMEBUFFER, this.fB[f]); this.bind(0, src, u.uA); g.uniform2f(u.uD, dx, dy); g.uniform1f(u.uTh, th); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); };
     pass(this.tL, 0, 1 / this.bw, 0, .28); pass(this.tB[0], 1, 0, 1 / this.bh, 0); pass(this.tB[1], 0, 2.2 / this.bw, 0, 0); pass(this.tB[0], 1, 0, 2.2 / this.bh, 0);
     // final
-    const q = S.post; g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, this.cv.width, this.cv.height); u = this.use('fin'); this.bind(0, this.tL, u.uA); this.bind(1, this.tB[1], u.uB); g.uniform2f(u.uF, fx, fy); const px = Math.max(1, this.cv.width / VW); g.uniform2f(u.uPx, px, px); g.uniform3fv(u.uTint, q.tint); g.uniform3fv(u.uLift, q.lift); g.uniform1f(u.uSat, q.sat); g.uniform1f(u.uVig, q.vig); g.uniform1f(u.uFade, q.fade); g.uniform1f(u.uT, T); g.uniform1f(u.uBloom, q.bloom); g.uniform1f(u.uHood, q.hood || 0); g.uniform4fv(u.uSlit, q.slit || [.5, .03, 0, 0]); g.uniform1f(u.uFlash, q.flash || 0); g.uniform1f(u.uGrain, q.grain ?? .035); g.uniform3fv(u.uIris, q.iris || [VW / 2, VH / 2, 9999]); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+    const q = S.post; g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, this.cv.width, this.cv.height); u = this.use('fin'); this.bind(0, this.tL, u.uA); this.bind(1, this.tB[1], u.uB); g.uniform2f(u.uF, fx, fy); const px = Math.max(1, this.cv.width / VW); g.uniform2f(u.uPx, px, px); g.uniform3fv(u.uTint, q.tint); g.uniform3fv(u.uLift, q.lift); g.uniform1f(u.uSat, q.sat); g.uniform1f(u.uVig, q.vig); g.uniform1f(u.uFade, q.fade); g.uniform1f(u.uT, T); g.uniform1f(u.uBloom, q.bloom); g.uniform1f(u.uHood, q.hood || 0); g.uniform4fv(u.uSlit, q.slit || [.5, .03, 0, 0]); g.uniform1f(u.uFlash, q.flash || 0); g.uniform1f(u.uGrain, q.grain ?? .035); g.uniform3fv(u.uIris, q.iris); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
   }
 };

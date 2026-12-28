@@ -3,22 +3,27 @@
 <head>
 <meta charset="utf-8">
 <title>Sweet Gwen: The Exposition of Desire</title>
-<meta name="claude:search" content="A pulp adventure game set at a Paris sex exposition in 1955. The player walks a top-down pixel-art fairground, reads knots by tracing cord, escapes three captures, writes a thesis and follows a slow three-way romance. Gaslit, theatrical and non-explicit, for adults; plays with keyboard, gamepad or touch.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="claude:search" content="A pulp adventure game set at a Paris sex exposition in 1955. The player walks a neon-lit hall of painted sprites, reads knots by tracing cord, escapes three captures, writes a thesis and follows a slow three-way romance. Gaslit, theatrical and non-explicit, for adults; made for a phone held upright, and plays with keyboard or gamepad too.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="game">
-  <div id="stage"><canvas id="view" aria-label="Game view"></canvas><div id="prompt"></div></div>
+  <div id="stage"><canvas id="view" aria-label="Game view"></canvas><div id="tapm"></div><div id="prompt"></div></div>
   <div id="ui">
-    <div id="obj"></div><div id="zone"></div><div id="capt"></div><div id="toast"></div><div id="card"></div><div id="help"></div>
+    <div id="hands">
+      <div id="hbar"><button id="hobj" data-a="note"><span id="obj"></span></button><button class="ic" data-a="note" aria-label="Notebook"><svg viewBox="0 0 24 24"><path d="M6 3h11a2 2 0 0 1 2 2v16H8a2 2 0 0 1-2-2zM6 19a2 2 0 0 1 2-2h11M9.5 7.5h6M9.5 11h6"/></svg></button><button class="ic" data-a="pause" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
+      <div id="pad"><div id="ring"><div id="nub"></div></div><p id="padt">Slide to walk, or tap the picture</p></div>
+      <div id="place"></div><div id="acts"></div>
+    </div>
+    <div id="zone"></div><div id="capt"></div><div id="toast"></div><div id="help"></div>
     <div id="inset"><canvas id="icv"></canvas><div id="iname"></div></div>
-    <div id="wheel"><div id="wverbs"></div><div id="wmid">With her hands tied</div></div>
-    <div id="knot"><div id="kname"></div><canvas id="kcv"></canvas><div id="kpips"></div><div id="kword"></div><div id="khint"></div><div id="kbtn"><button id="kover">Over ▲</button><button id="kunder">Under ▼</button></div><button id="kquit">Look away</button></div>
+    <div id="wheel"><div id="wmid">With her hands tied, she can…</div><div id="wverbs"></div><button id="wquit">Nothing yet</button></div>
+    <div id="knot"><div id="kname"></div><canvas id="kcv"></canvas><div id="kpips"></div><div id="kword"></div><div id="khint"></div><div id="kbtn"><button id="kover">▲ Over</button><button id="kunder">▼ Under</button></div><button id="kquit">Look away</button></div>
     <div id="dlg"><canvas id="face"></canvas><div id="body"><div id="who"></div><div id="txt"></div><div id="opts"></div><div id="more">❦</div></div></div>
+    <div id="card"></div>
   </div>
   <div id="menu"></div>
-  <div id="touch"><div id="pad"><div id="nub"></div></div><div id="btns"><button data-a="note">Notes</button><button data-a="pause">Menu</button><button data-a="watch">Watch</button><button data-a="wheel">Verbs</button><button data-a="run">Run</button><button data-a="act" class="big">Act</button></div></div>
 </div>
 <div id="sr" role="status" aria-live="polite"></div>
 <div id="err"></div>
@@ -34,8 +39,10 @@
 <script src="src/40-engine.js"></script>
 <script src="src/45-knots.js"></script>
 <script src="src/50-ui.js"></script>
+<script src="src/52-hands.js"></script>
 <script src="src/60-captive.js"></script>
 <script src="src/65-tableaux.js"></script>
+<script src="src/66-poster.js"></script>
 <script src="src/70-text.js"></script>
 <script src="src/71-people.js"></script>
 <script src="src/80-story-a.js"></script>

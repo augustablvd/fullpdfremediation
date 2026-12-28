@@ -5,6 +5,9 @@
    and one that escapes before she can stop it.
 ------------------------------------------------------------------- */
 const OBS = {
+  stamp: 'The ticket is a pair of lips, stamped in red on the back of the hand. It does not come off. I have tried, though not hard.',
+  tester: 'The love-tester measures the damp of the palm and calls it the heart. I looked for the flaw in the method. I came out *volcanique.*',
+  sighs: 'Cabinet of Sighs, cylinder 11, 1908: two persons, after a quarrel. One of them laughs. It is the only thing in the hall that nobody posed for.',
   venus: 'The plaster Venus in the hall is cast from a mould with a seam. Someone has filed the seam away, very tenderly, only where a person would look.',
   under: 'At the Booksellers’ Row nobody lies about what they sell. They only lower the voice for it. *Under the counter* is a tone, not a place.',
   counterfeit: 'M. Poulet’s false bindings: a prayer book’s jacket on a novel that has never prayed. The disguise is better sewn than the book.',
@@ -62,6 +65,10 @@ const BOOKS = {
   dissent: { t: 'Reports of the Chamber, 1951', d: 'S. Marchand, dissenting', p: '“The Court is asked whether this book is obscene. The Court has read it twice. I submit that the second reading is the evidence.” — Mme S. Marchand, dissenting.' },
 };
 const EXAM = {
+  tester: { n: 'The love-tester', act: 'Take hold of the handles', s: 'Two handles, six lamps, one sou. *Glaciale, sage, tiède, tendre, ardente, volcanique.* It’s reading the damp of the palm. It is a machine for measuring sweat.', v: '', fn: () => Story.tester() },
+  mutoscope: { n: '“The Glove”', act: 'Look through the keyhole', s: 'A mutoscope: eight hundred photographs on a drum. One sou, one keyhole, one crank, and you supply the speed yourself. A lady comes home and takes off a glove. That’s the whole of it.', v: 'I’ve put in four sous. It’s a very long glove.' },
+  mutoscope2: { n: '“The Waltz”', act: 'Turn the crank', s: 'Two people in evening dress, dancing, with no music and no company. It ends on the top of his head, as he bends to her neck.', v: 'And then it goes dark and wants another sou. I believe I’ve understood the economy of the entire building.' },
+  horn: { n: 'The Cabinet of Sighs', act: 'Listen', s: 'A phonograph, and a rack of wax cylinders. “*Soupirs divers,* 1908.” Every sigh has a number, a name, and a reason.', v: '', fn: () => Story.sighs() },
   marquee: { n: 'The marquee', act: 'Write it down (save)', save: 1 },
   venus: { n: 'Plaster Venus', s: 'After the Medici, by way of a department store. The mould seam has been filed away.', v: 'Only in certain places. Someone was very… thorough. I should note where. I have noted where.', obs: 'venus' },
   venus2: { n: 'Second Venus', s: 'The same cast, reversed. Together they’d have framed a doorway: a pair, always facing each other, never touching.', v: 'That seems a long time to stand like that.' },
@@ -112,7 +119,7 @@ const EXAM = {
 const NOTES = {
   now() {
     const p = G.S.phase, f = G.S.flags; if (f.dayDone) return 'The thesis is due. The thesis is, for the first time, eager.';
-    return ['*Tonight:* arrive with the Marchands. See the shows. Talk to everyone. Buy one (1) scholarly book. Go home and finish Chapter Four. Nine days. This is entirely achievable.', '*Tonight, revised:* have been chained to a wall, applauded, and carried. Have a page. The page is good. Nothing further need happen.', '*Tonight, revised again:* have been bound as an octavo and set at liberty as a colleague. The Baronne Ada’s salon is said to be safe ground.', '*Somebody else’s handwriting:* page 31, found in the gutter of the Rue de la Reliure. The pencil line runs off the edge.', 'Nothing tonight. Tonight I am having supper.', ''][Math.min(5, p)];
+    return ['*Tonight:* the Exposition de l’Érotisme, adults only, for scholarly reasons. Arrive with the Marchands. See the shows. Talk to everyone. Buy one (1) scholarly book. Go home and finish Chapter Four. Nine days. This is entirely achievable.', '*Tonight, revised:* have been chained to a wall, applauded, and carried. Have a page. The page is good. Nothing further need happen.', '*Tonight, revised again:* have been bound as an octavo and set at liberty as a colleague. The Baronne Ada’s salon is said to be safe ground.', '*Somebody else’s handwriting:* page 31, found in the gutter of the Rue de la Reliure. The pencil line runs off the edge.', 'Nothing tonight. Tonight I am having supper.', ''][Math.min(5, p)];
   }
 };
 /* ------------------------------------------------------------------

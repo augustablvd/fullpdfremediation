@@ -3,7 +3,8 @@
    Sweet Gwen — core: maths, noise, input, settings, save store
    Plain scripts sharing one global scope; load order is in index.html
 ------------------------------------------------------------------- */
-const VW = 640, VH = 360, TAU = Math.PI * 2;
+let VW = 640, VH = 360; // the picture, in its own pixels: UI.layout() fits it to the screen
+const TAU = Math.PI * 2;
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = t => { t = clamp(t); return t * t * (3 - 2 * t); };
