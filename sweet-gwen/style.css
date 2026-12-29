@@ -26,6 +26,7 @@ button:focus-visible{outline:2px solid var(--gilt2);outline-offset:2px}
 #hbar{grid-area:bar;display:flex;align-items:flex-start;gap:2px;padding:10px 6px 0 14px;min-height:58px}
 #hobj{flex:1;text-align:left;padding:4px 4px 4px 0;align-self:center}
 #obj{display:block;font-style:italic;font-size:calc(var(--u)*1.85);line-height:1.2;color:#f0dfc0;opacity:0;transition:opacity .5s;text-wrap:balance}
+#due{display:none;font-size:calc(var(--u)*1.42);line-height:1.2;letter-spacing:.02em;color:#c9a878;margin-bottom:.25em}#due.show{display:block}#due b{font-weight:400;font-family:Limelight;color:#ffd98a;margin-right:.35em}#due i{white-space:nowrap}#due i::before{content:"· "}
 #obj.show{opacity:1}#obj.show::before{content:"❦ ";color:var(--gilt2);font-style:normal}
 .ic{width:46px;height:46px;flex:none;display:grid;place-items:center;border:1px solid #c9973a55;border-radius:50%;background:#1a0b12aa}
 .ic+.ic{margin-left:6px}.ic svg{width:22px;height:22px;fill:none;stroke:var(--gilt2);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}.ic.on{background:var(--ox)}
@@ -172,7 +173,7 @@ input[type=range]{width:100%;accent-color:#d9a441;height:44px}
 .wide #ui{top:auto;height:var(--sh)}
 .wide #hands{top:0;display:block;background:none;padding:0;pointer-events:none}.wide #hands::before,.wide #hands::after{display:none}
 .wide #hbar{position:absolute;left:calc(var(--sl) + 1.6%);right:calc(var(--sr) + 1.4%);top:2.4%;padding:0}
-.wide #hobj{max-width:46%;align-self:flex-start;pointer-events:none}.wide #obj{font-size:calc(var(--u)*1.75);text-shadow:0 1px 2px #000,0 0 8px #000}
+.wide #hobj{max-width:46%;align-self:flex-start;pointer-events:none}.wide #due{text-shadow:0 1px 2px #000,0 0 8px #000;color:#e8cda0}.wide #obj{font-size:calc(var(--u)*1.75);text-shadow:0 1px 2px #000,0 0 8px #000}
 .wide .ic{display:none;pointer-events:auto}.wide.touch .ic{display:grid;opacity:.85}.wide.touch #hbar .ic:nth-child(2){margin-left:auto}
 .wide #place,.wide #padt{display:none}
 .wide #pad,.wide #acts{display:none}

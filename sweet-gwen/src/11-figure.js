@@ -22,7 +22,7 @@ const CAST = {
   orchidee: { h: 1.12, skin: SKIN.olive, hair: 'wave', hc: '#0e0b10', eye: '#5a2a5a', lip: '#6d1036', out: 'gown', c: '#170f1c', c2: '#8a4a9a', hem: 2, flare: 10, slim: true, gloves: '#0d0a10', bust: 3, shoe: '#111', orchid: true },
   lis: { h: 1.06, skin: SKIN.fair, hair: 'bob', hc: '#0d0b0f', eye: '#333', lip: '#701c2c', out: 'suit', c: '#17151b', c2: '#ddd6c8', tie: '#17151b', gloves: '#0c0a0e', shoe: '#0c0a0e', bust: 1.6 },
   ada: { h: 1.02, skin: SKIN.deep, hair: 'turban', hc: '#c9962f', eye: '#2a1710', lip: '#8a2030', out: 'suit', c: '#f0e7d6', c2: '#1d1a1c', tie: '#1d1a1c', shoe: '#1d1a1c', bust: 2.6, monocle: true, cig: true },
-  violaine: { h: 1.07, skin: SKIN.fair, hair: 'bettie', hc: '#0f0b0d', eye: '#2d4a60', lip: '#c01f2c', out: 'dress', c: '#b7202c', c2: '#111', hem: 17, flare: 12, bust: 3, shoe: '#111' },
+  violaine: { h: 1.18, head: .92, skin: SKIN.fair, hair: 'bettie', hc: '#0f0b0d', eye: '#2d4a60', lip: '#c01f2c', out: 'dress', c: '#b7202c', c2: '#111', hem: 9, flare: 10, bust: 3, shoe: '#111' },
   star: { h: 1.08, skin: SKIN.fair, hair: 'wave', hc: '#e0b85e', eye: '#3a5c80', lip: '#c01f2c', out: 'gown', c: '#d9d3dc', c2: '#fff', hem: 2, flare: 10, slim: true, bust: 3.1, shoe: '#ddd', sheen: .7, stole: '#f0ebe2' },
   mireille: { h: 1, skin: SKIN.rose, hair: 'short', hc: '#6b3d22', eye: '#33241a', lip: '#a4504a', out: 'work', c: '#4c4a3a', c2: '#a8843f', bust: 1.8, shoe: '#2a1c12', specs: true },
   herald: { h: 1.08, male: true, skin: SKIN.rose, hair: 'plume', hc: '#7c1f22', eye: '#33241a', lip: '#a8665a', out: 'suit', c: '#8f2425', c2: '#e2b550', tie: '#e2b550', shoe: '#111', mous: true },
