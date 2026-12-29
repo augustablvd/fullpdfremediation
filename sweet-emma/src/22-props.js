@@ -1,5 +1,5 @@
 'use strict';
-/* Baked furniture and fittings. Units match the cast (Gwendolyn ≈ 70 tall). */
+/* Baked furniture and fittings. Units match the cast (Emma ≈ 70 tall). */
 const wood = (c = '#5c3a22', s = .25) => M(c, s, (x, y, z) => { const t = .82 + .3 * n2(x * .12 + 3, (y + z) * .7); cr *= t; cg *= t; cb *= t; });
 const brass = () => M('#c9973a', .95), iron = () => M('#5b5d66', .55), cloth = (c, s = .04) => M(c, s), glow = (c = '#ffd890', e = .9) => M(c, 0, null, e);
 const stoneM = (c = '#7d7670') => M(c, .05, (x, y, z) => { const t = .7 + .5 * fbm((x + 50) * .15, (y + z + 50) * .15); cr *= t; cg *= t; cb *= t; });

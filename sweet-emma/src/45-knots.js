@@ -2,7 +2,7 @@
 /* ------------------------------------------------------------------
    Knots as geometry. Each is a planar curve; crossings are found, then
    laid over/under. A true knot alternates. A false one does not — which
-   is the whole of the prop-master's craft, and Gwendolyn's first clue.
+   is the whole of the prop-master's craft, and Emma's first clue.
 ------------------------------------------------------------------- */
 const spl = P => t => { const n = P.length - 1, u = clamp(t) * n, i = Math.min(n - 1, Math.floor(u)), f = u - i, a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(n, i + 2)], q = k => .5 * (2 * b[k] + (c[k] - a[k]) * f + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * f * f + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * f * f * f); return [q(0), q(1)]; };
 const CORDS = {

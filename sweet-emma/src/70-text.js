@@ -1,6 +1,6 @@
 'use strict';
 /* ------------------------------------------------------------------
-   What Gwendolyn notices. Observations feed the thesis desk; books
+   What Emma notices. Observations feed the thesis desk; books
    each add a passage; examinables get two commentaries, one scholarly
    and one that escapes before she can stop it.
 ------------------------------------------------------------------- */
@@ -114,7 +114,7 @@ const EXAM = {
   tea: { n: 'Tea', s: 'Cardamom, ginger, far too much pepper. Someone has tried to make my grandmother’s chai from my description of it.', v: 'It’s *terrible*. It’s exactly as terrible as mine.' },
   studioRopes: { n: 'The cord samples', s: 'Silk, wool, chenille, bullion. Tiebacks for the pavilions, hanks for the theatre. Labelled by what they’re meant to hold.', v: 'There’s a hook with no label and a gold-and-red cord on it. I didn’t ask. I looked at it for quite some time.' },
   studioDesk: { n: 'Lucien’s desk', s: 'Swatches, a scale model of this room. In the model there are three little paper figures.', v: 'One of them is green.' },
-  lawbooks: { n: 'Simone’s shelf', s: 'Reports of the Chamber, 1946 to now. One volume falls open.', v: 'You can tell which pages.', book: 'dissent', find: '“Mme S. Marchand, dissenting.” Gwendolyn reads it standing up, twice.' },
+  lawbooks: { n: 'Simone’s shelf', s: 'Reports of the Chamber, 1946 to now. One volume falls open.', v: 'You can tell which pages.', book: 'dissent', find: '“Mme S. Marchand, dissenting.” Emma reads it standing up, twice.' },
 };
 const NOTES = {
   now() {
@@ -160,7 +160,7 @@ const THESIS = {
     body: 'A short page.\n\nThere is a way of fastening a person that is not a binding at all, though it uses the same rope. It can be told by {0}.\n\nThe author has nothing scholarly to add, except that {1}, and that when the door opened, {2}.',
     slots: [
       { q: 'How can it be told?', o: [['unsigned', 'the absence of a signature: nobody meant it to be read', 'Seventeen crossings.'], ['dark', 'the hood, which is put on so that the one who ties need not be looked at', 'Fourteen steps.'], [null, 'the cold', 'One’s breath shows.']] },
-      { q: 'Except that…', o: [['tap', 'gold on iron carries further than a voice', 'My grandmother’s.'], ['orchideelook', 'the woman who ordered it never once asked my name', 'It is Gwendolyn.'], [null, 'I kept counting', 'I got to four thousand and something.']] },
+      { q: 'Except that…', o: [['tap', 'gold on iron carries further than a voice', 'My grandmother’s.'], ['orchideelook', 'the woman who ordered it never once asked my name', 'It is Emma.'], [null, 'I kept counting', 'I got to four thousand and something.']] },
       { q: 'When the door opened…', o: [['allright', 'somebody asked if I was all right *before* they touched the knot', 'That is the whole of the argument. The rest is notes.'], [null, 'it opened quietly, because he had thought about my being frightened of the noise', 'He builds doors.']] }]
   },
   final: {

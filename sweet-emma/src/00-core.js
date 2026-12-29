@@ -1,6 +1,6 @@
 'use strict';
 /* ------------------------------------------------------------------
-   Sweet Gwen — core: maths, noise, input, settings, save store
+   Sweet Emma — core: maths, noise, input, settings, save store
    Plain scripts sharing one global scope; load order is in index.html
 ------------------------------------------------------------------- */
 let VW = 640, VH = 360; // the picture, in its own pixels: UI.layout() fits it to the screen
@@ -30,7 +30,8 @@ const h2 = (x, y) => NT[(((y * 57) & 255) << 8) | ((x * 131 + y * 17) & 255)];
 /* ---------------- settings & saves (diegetic: she writes) ---------------- */
 const Store = {
   mem: {},
-  get(k) { try { const v = localStorage.getItem('sweetgwen.' + k); return v ? JSON.parse(v) : (this.mem[k] ?? null); } catch (e) { return this.mem[k] ?? null; } },
+  // she used to be called something else: the old key keeps old nights, and pages already written get her name right
+  get(k) { try { const v = localStorage.getItem('sweetgwen.' + k); return v ? JSON.parse(v.replace(/Gwendolyn/g, 'Emma')) : (this.mem[k] ?? null); } catch (e) { return this.mem[k] ?? null; } },
   set(k, v) { this.mem[k] = v; try { localStorage.setItem('sweetgwen.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
 };
 const DEFKEYS = { up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], act: ['KeyE', 'Space', 'Enter'], run: ['ShiftLeft', 'ShiftRight'], wheel: ['KeyR', 'KeyF'], watch: ['KeyQ', null], note: ['KeyN', 'Tab'], pause: ['Escape', 'KeyP'] };

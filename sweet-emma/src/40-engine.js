@@ -91,9 +91,9 @@ function spawn(spec, x, y, dir = 0, o = {}) { const a = new Actor(spec, x, y, di
 const A = tag => G.actors.find(a => a.tag === tag);
 const gone = a => { G.actors = G.actors.filter(b => b !== a); };
 function walkTo(a, x, y, sp = 72, o = {}) { if (!a) return Promise.resolve(); return new Promise(res => { a.path = { x, y, sp, res, t: 0, max: dist(a.x, a.y, x, y) / sp * 2.4 + .6, block: o.block }; a.pose = o.pose || null; }); }
-function setZone(id, x, y, d = 0, spec = 'gwen') {
+function setZone(id, x, y, d = 0, spec = 'emma') {
   G.actors = []; G.parts = []; G.smoke = []; G.motes = []; G.extraLights = []; G.bigs = null; G.tableau = null; G.beams = null; G.zone = ZoneCache.get(id); G.S.zone = id; const c = G.cam; c.target = null; c.lock = false; c.free = false; c.at = c.pan = c.sp = null; c.k = 5; c.sway = 0; c.snap = true; G.follow = null; G.trail = null; Explore.nav = null; UI.fit(G.zone);
-  if (G.zone.beam) G.beams = [{ ...G.zone.beam, c: [.26, .29, .34] }]; G.player = spec ? spawn(spec, x, y, d, { tag: 'gwen' }) : null; Object.assign(G.post, structuredClone(GRADE0), structuredClone(GRADES[id] || {})); if (G.player) c.at = [x, y - 34]; Music.zone(id); Sfx.ambient(id); G.hood = 0; G.post.hood = 0;
+  if (G.zone.beam) G.beams = [{ ...G.zone.beam, c: [.26, .29, .34] }]; G.player = spec ? spawn(spec, x, y, d, { tag: 'emma' }) : null; Object.assign(G.post, structuredClone(GRADE0), structuredClone(GRADES[id] || {})); if (G.player) c.at = [x, y - 34]; Music.zone(id); Sfx.ambient(id); G.hood = 0; G.post.hood = 0;
 }
 function camAt(x, y, k = 2.5) { const c = G.cam; c.lock = true; c.target = null; c.at = [x, y]; c.k = k; }
 function camOn(a, k = 3) { G.cam.lock = false; G.cam.target = a; G.cam.k = k; }

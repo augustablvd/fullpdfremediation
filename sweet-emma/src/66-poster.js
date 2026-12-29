@@ -48,7 +48,7 @@ const Poster = {
     const k = L.k, X = L.x0, Y = L.y0, B = this.beat(t), dk = [Y, Y + 190 * k, .66], K = 5.75 * k, dr = Math.sin(t * .5);
     this.lay(g, W, H, c => Portrait.figure(c, 'lucien', 'warm', t + 2, 0, this.blink(t, 1.3), { x: X + 70 * k, y: Y - 60 * k - br * .4, K, yaw: -.42, tilt: -.1 + dr * .01, gaze: B.lg }), dk, .75);
     this.lay(g, W, H, c => Portrait.figure(c, 'simone', 'sly', t, 0, this.blink(t, .4), { x: X - 68 * k + dr, y: Y - 48 * k + br * .4, K, yaw: .52, tilt: .13 + dr * .012, gaze: B.sg }), dk, .8);
-    this.lay(g, W, H, c => Portrait.figure(c, 'gwen', B.ge, t + 1, 0, this.blink(t, 2.1), { x: X + k, y: Y + 14 * k - br * .5, K: K * 1.04, yaw: -.1 + B.gg[0] * .16, tilt: -.05, gaze: B.gg }), [Y + 60 * k, Y + 230 * k, .5], .85);
+    this.lay(g, W, H, c => Portrait.figure(c, 'emma', B.ge, t + 1, 0, this.blink(t, 2.1), { x: X + k, y: Y + 14 * k - br * .5, K: K * 1.04, yaw: -.1 + B.gg[0] * .16, tilt: -.05, gaze: B.gg }), [Y + 60 * k, Y + 230 * k, .5], .85);
     // the notebook, held where a person holds a thing she would rather not have read; and the cord, which has got into it
     const nx = X, ny = Y + 98 * k - br * .5;
     this.lay(g, W, H, c => {

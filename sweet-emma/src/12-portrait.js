@@ -8,8 +8,8 @@
 const rgba = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
 /* jaw: width of the lower face; long: its length; eye, lipw, brow: scale; lid: how heavy the lids are; age: 0 to 1 */
 const FACES = {
-  gwen: { bg: ['#9a6a3a', '#2a1614'], hair: 'heavy', brow: 1, lipw: 1.08, eye: 1, cloth: 'peter', lash: 1.1, long: 1.05, high: 1, studs: '#ffd45c', freck: 1 },
-  gwenMaid: { of: 'gwen', bg: ['#8a4a20', '#241010'], cloth: 'maid' },
+  emma: { bg: ['#9a6a3a', '#2a1614'], hair: 'heavy', brow: 1, lipw: 1.08, eye: 1, cloth: 'peter', lash: 1.1, long: 1.05, high: 1, studs: '#ffd45c', freck: 1 },
+  emmaMaid: { of: 'emma', bg: ['#8a4a20', '#241010'], cloth: 'maid' },
   simone: { bg: ['#34386e', '#0c0a16'], hair: 'updo', age: .3, brow: 1, lipw: 1.06, eye: 1, cloth: 'strapless', lash: 1.25, jaw: .98, long: 1.03, lid: .22, high: 1 },
   lucien: { bg: ['#4a3428', '#100c0e'], hair: 'swept', age: .5, brow: 1.15, eye: 1, cloth: 'suit', jaw: .97, long: 1.04, beard: 'point', lid: .12 },
   anselm: { bg: ['#4a2e18', '#120b08'], hair: 'tonsure', age: .5, brow: .85, cloth: 'habit', jaw: .94, long: 1.02 },
@@ -88,7 +88,7 @@ const Portrait = {
   },
   // the eyes sit at (x, y); K is pixels per unit; gaze overrides where the eyes go. part: only the hair behind, or only the head, for a figure with a body of its own
   figure(g, who, ex, t, mouth, blink, { x, y, K, yaw, gaze, tilt = 0, part, spec }) {
-    const F = this.face(who), S = spec || CAST[who] || CAST.w0, E = [...(EXPR[ex] || EXPR.neutral)]; if (who.startsWith('gwen') && ex !== 'stern') { E[0] += .4; E[1] += .3; E[5] += .14; } if (gaze) { E[3] = gaze[0]; E[4] = gaze[1]; }
+    const F = this.face(who), S = spec || CAST[who] || CAST.w0, E = [...(EXPR[ex] || EXPR.neutral)]; if (who.startsWith('emma') && ex !== 'stern') { E[0] += .4; E[1] += .3; E[5] += .14; } if (gaze) { E[3] = gaze[0]; E[4] = gaze[1]; }
     let th = (yaw ?? (F.flip ? -.38 : .38)) + (yaw === undefined ? Math.sin(t * .7) * .02 + E[3] * .05 : 0), mir = th < -.29; if (mir) th = -th;
     const u = K * 1.27, c = { g, b: new Brush(g), F, S, who, t, u, th, mir, lt: mir ? 1 : -1, male: !!S.male, C: Math.cos(th), Sn: Math.sin(th), skin: skinTones(S.skin), hair: hairTones(/turban|plume|kepi/.test(F.hair) ? (F.hair === 'turban' ? S.hc : '#3a2418') : S.hc), br: Math.sin(t * 1.2) };
     c.pit = (E[4] || 0) * .1 + (ex === 'down' || ex === 'tears' ? .12 : 0) + (ex === 'stern' ? -.04 : 0); c.E = { bl: E[0], bt: E[1], op: E[2] * (1 - blink) * (1 - (F.lid || 0) * .5), gx: mir ? -E[3] : E[3], gy: E[4], sm: E[5], mo: Math.max(E[6] * (mouth ? 1 : .85), mouth * .62), blu: E[7], tears: ex === 'tears', shut: E[2] === 0 || blink > .8 };
