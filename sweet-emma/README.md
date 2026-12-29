@@ -2,7 +2,7 @@
 
 A 2D game in nine short chapters, set at an exposition of eroticism in Paris in 1955. Emma’s thesis is due tonight. Five pages of it are missing, they have to come from life, and if they aren’t in the night porter’s hands by the six o’clock bell she doesn’t graduate.
 
-For adults: frank about what the place is, sensual in tone, non-explicit in picture and text. Vanilla JavaScript, WebGL2 and Web Audio; no build step, no dependencies, no network.
+For adults: three people become lovers, and there is rope, dominance and submission, all of it asked for. The writing says so openly; nobody in the pictures is undressed. Vanilla JavaScript, WebGL2 and Web Audio; no build step, no dependencies, no network.
 
 Made for a phone held upright: the picture on top, the page and the thumb controls below. It also plays sideways, and on a computer.
 

@@ -20,6 +20,7 @@ const KNOTS = {
   orchid: { name: 'No name', cord: 'jute', f: t => { const a = t * TAU * .98 + .1; return [Math.cos(3 * a + .5) * 84, Math.cos(4 * a) * 54]; }, ask: 9, file: '“Seventeen crossings and not one spare. It isn’t written for anyone to read. There is no signature on it. That’s what frightens me.”' },
   asked: { name: 'The binder’s finish, asked for', word: 'COME APART', cord: 'silk', f: t => { const a = t * TAU * 2.93 + .5, r = 1 + .36 * Math.cos(a * 4 / 3); return [Math.cos(a) * 66 * r, Math.sin(a) * 46 * r]; }, ask: 8, file: '“The same knot. Every crossing the same. I could draw it from memory, and it is a completely different object.”' },
   day1: { name: 'Lucien’s square knot', cord: 'silk', f: t => { const a = t * TAU * .96 + .4; return [(2 + Math.cos(2 * a)) * Math.cos(3 * a) * 32, (2 + Math.cos(2 * a)) * Math.sin(3 * a) * 22]; }, ask: 4, file: '“Joinery. He ties the way he’d hang a door: so that it opens.”' },
+  day2: { name: 'Lucien’s harness', cord: 'silk', f: t => { const a = t * TAU * .97 + .3; return [Math.cos(2 * a + .4) * 82, Math.cos(3 * a) * 52]; }, ask: 5, file: '“Red and gold, and a knot wherever two ropes meet. He hasn’t tied me *to* anything. I’m only tied to me.”' },
 };
 const Knot = {
   geo(id) {

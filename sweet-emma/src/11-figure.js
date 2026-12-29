@@ -10,10 +10,10 @@ const shade = (c, k) => c.map(v => clamp(v * k, 0, 255));
 const SKIN = { emma: '#e9bd9a', pale: '#e8bd9f', rose: '#dca283', olive: '#c69468', deep: '#7a4a30', fair: '#efcdb4' };
 
 const CAST = {
-  emma: { h: 1.12, head: .95, skin: SKIN.emma, hair: 'heavy', hc: '#2a1712', eye: '#3a1c0e', lip: '#9c3a35', out: 'dress', c: '#1f6a4c', c2: '#e2a93a', collar: '#f2e6cf', hem: 8.5, flare: 12.5, shoe: '#5a2018', bangle: true, bust: 2.7 },
-  emmaMaid: { h: 1.12, head: .95, skin: SKIN.emma, hair: 'heavy', hc: '#2a1712', eye: '#3a1c0e', lip: '#9c3a35', out: 'gown', c: '#ece0c8', c2: '#a8322b', hem: 2.5, flare: 11, shoe: '#5a2018', bangle: true, bust: 2.6, sleeve: '#ece0c8', circlet: true },
-  simone: { h: 1.2, head: .92, skin: SKIN.fair, hair: 'updo', hc: '#5d2417', eye: '#2c4a46', lip: '#b0202a', out: 'gown', c: '#2a2f6b', c2: '#c9b27a', hem: 2, flare: 8, slim: true, shoe: '#111', gloves: '#232757', pearls: true, bust: 3 },
-  lucien: { h: 1.24, head: .9, male: true, skin: SKIN.rose, hair: 'swept', goat: true, hc: '#2c1d18', eye: '#3c3428', lip: '#a8665a', out: 'suit', c: '#34333d', c2: '#f1ead9', tie: '#7d2230', shoe: '#17130f' },
+  emma: { h: 1.2, head: .87, skin: SKIN.emma, hair: 'heavy', hc: '#2a1712', eye: '#3a1c0e', lip: '#9c3a35', out: 'dress', c: '#1f6a4c', c2: '#e2a93a', collar: '#f2e6cf', hem: 8.5, flare: 12.5, shoe: '#5a2018', bangle: true, bust: 2.7 },
+  emmaMaid: { h: 1.2, head: .87, skin: SKIN.emma, hair: 'heavy', hc: '#2a1712', eye: '#3a1c0e', lip: '#9c3a35', out: 'gown', c: '#ece0c8', c2: '#a8322b', hem: 2.5, flare: 11, shoe: '#5a2018', bangle: true, bust: 2.6, sleeve: '#ece0c8', circlet: true },
+  simone: { h: 1.28, head: .86, skin: SKIN.fair, hair: 'updo', hc: '#5d2417', eye: '#2c4a46', lip: '#b0202a', out: 'gown', c: '#2a2f6b', c2: '#c9b27a', hem: 2, flare: 8, slim: true, shoe: '#111', gloves: '#232757', pearls: true, bust: 3 },
+  lucien: { h: 1.36, head: .83, male: true, skin: SKIN.rose, hair: 'swept', goat: true, hc: '#2c1d18', eye: '#3c3428', lip: '#a8665a', out: 'suit', c: '#34333d', c2: '#f1ead9', tie: '#7d2230', shoe: '#17130f' },
   anselm: { h: 1.12, male: true, skin: SKIN.pale, hair: 'tonsure', hc: '#8a6a45', eye: '#4a5a66', lip: '#a8665a', out: 'habit', c: '#59402c', c2: '#d8c8a0', cord: true },
   bastien: { h: 1.02, male: true, skin: SKIN.olive, hair: 'short', hc: '#1f1712', eye: '#33241a', lip: '#a8665a', out: 'work', c: '#3f5a66', c2: '#8d6b3c', shoe: '#2a1c12', beard: true },
   odile: { h: .98, skin: SKIN.rose, hair: 'grey', hc: '#a9a39a', eye: '#444', lip: '#9a4a44', out: 'dress', c: '#6a2b33', c2: '#cbb58a', hem: 9, flare: 11, bust: 3.2, shoe: '#2a1c12' },
