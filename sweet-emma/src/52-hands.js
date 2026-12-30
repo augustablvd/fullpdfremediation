@@ -66,17 +66,21 @@ const Hands = {
     $('#kover').onclick = () => UI.kAns(true); $('#kunder').onclick = () => UI.kAns(false); $('#kquit').onclick = () => UI.kQuit(); $('#wquit').onclick = () => In.press('wheel');
   },
   wire(b, a) { // a button is a key: it can be tapped or held
-    const off = () => { In.touch[a] = false; b.classList.remove('on'); }; b.addEventListener('pointerdown', e => { e.preventDefault(); if (e.pointerType === 'touch') In.src = 'touch'; In.press(a); In.touch[a] = true; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (x) { } }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, off); b.addEventListener('contextmenu', e => e.preventDefault());
+    const off = () => { b.fing = b.late = false; In.touch[a] = false; b.classList.remove('on'); };
+    b.addEventListener('pointerdown', e => { e.preventDefault(); if (e.pointerType === 'touch') In.src = 'touch'; b.fing = true; try { b.setPointerCapture(e.pointerId); } catch (x) { } if (b.classList.contains('cue') && this.fresh()) { b.late = true; return; } In.press(a); In.touch[a] = true; b.classList.add('on'); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, off); b.addEventListener('contextmenu', e => e.preventDefault());
     b.addEventListener('click', e => { if (e.detail === 0) In.press(a); });
   },
   // the buttons say what they do; they are kept, not rebuilt, so a finger can stay down on one while its words change
   show(list) {
-    const key = JSON.stringify(list); if (key === this.cues) return; this.cues = key; const box = $('#acts'); for (const [a, t, k] of list) { let b = this.btns[a]; if (!b) { b = this.btns[a] = el('button', 'cue'); this.wire(b, a); } b.innerHTML = t; b.className = 'cue ' + a + (k ? ' ' + k : '') + (b.classList.contains('on') ? ' on' : ''); if (b.parentNode !== box) box.append(b); }
-    for (const a in this.btns) if (!list.some(l => l[0] === a)) { const b = this.btns[a]; if (b.parentNode) { b.remove(); In.touch[a] = false; b.classList.remove('on'); } } list.forEach(([a]) => box.append(this.btns[a]));
+    const key = JSON.stringify(list); if (key === this.cues) return; this.cues = key; list.forEach(([a, t, k], i) => { let b = this.btns[a]; if (!b) { b = this.btns[a] = el('button', 'cue'); this.wire(b, a); $('#acts').append(b); } b.innerHTML = t; b.className = 'cue ' + a + (k ? ' ' + k : '') + (i === list.length - 1 ? ' last' : '') + (b.classList.contains('on') ? ' on' : ''); b.style.order = i; });
+    for (const a in this.btns) if (!list.some(l => l[0] === a)) { this.btns[a].className = 'cue off'; In.touch[a] = false; } // hidden, never taken away: a finger may still be on it
   },
+  // the last tap of a conversation is not the first of what follows; but a finger that stays down means it
+  fresh() { return performance.now() - (this.qt || 0) < 300; },
+  still() { if (this.fresh()) return; for (const a in this.btns) { const b = this.btns[a]; if (b.fing && !In.touch[a] && !b.classList.contains('off')) { if (b.late) In.press(a); b.late = false; In.touch[a] = true; b.classList.add('on'); } } },
   mark(x, y) { this.mk = [x, y]; const m = $('#tapm'); m.className = ''; void m.offsetWidth; m.className = 'show'; this.mt = .7; },
   update(dt) {
-    const c = document.body.classList, cap = G.cap && !G.cap.over, quiet = UI.modal || UI.menu || UI.busyPanel, walk = G.control && !G.busy && !quiet; let list = UI.cues || []; if (walk && UI.pt && !list.some(l => l[0] === 'act')) list = [['act', UI.pt], ...list]; if (quiet) list = []; this.show(list); c.toggle('cued', !!list.length);
+    const c = document.body.classList, cap = G.cap && !G.cap.over, quiet = UI.modal || UI.menu || UI.busyPanel || (cap && G.cap.paused), walk = G.control && !G.busy && !quiet; if (quiet) this.qt = performance.now(); let list = UI.cues || []; if (walk && UI.pt && !list.some(l => l[0] === 'act')) list = [['act', UI.pt], ...list]; if (quiet) list = []; this.show(list); this.still(); c.toggle('cued', !!list.length);
     const mode = !G.started ? 'off' : quiet ? 'quiet' : cap ? (G.cap.mode === 'roll' ? 'roll' : 'cap') : walk ? 'walk' : list.length ? 'cue' : 'idle'; if (mode !== this.mode) { if (this.mode) c.remove('h-' + this.mode); c.add('h-' + mode); this.mode = mode; }
     if (this.mt > 0) { this.mt -= dt; $('#tapm').style.transform = `translate(${(this.mk[0] - G.cam.x) * UI.scale}px,${(this.mk[1] - G.cam.y) * UI.scaleY}px)`; if (this.mt <= 0) $('#tapm').className = ''; }
   }
